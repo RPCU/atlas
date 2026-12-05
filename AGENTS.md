@@ -306,7 +306,7 @@ with `kustomize.toolkit.fluxcd.io/prune: disabled`):
   - `pushsecret.yaml` - PushSecrets backing up `sparkyfitness-oidc` → `secrets-production/sparkyfitness/oidc`,
     `sparkyfitness-db` → `.../db`, `sparkyfitness-app` → `.../config`.
   - `service.yaml` (server 3010, frontend 80), `httproute.yaml` - **Public**: `fit.rpcu.io`
-    on `https-external` → `sparkyfitness-frontend:80`.
+    on `https-external` → `sparkyfitness-frontend:80`, **300s** request/backend timeouts (kgateway's 15s default cut the mobile app's history imports, `POST /api/health-data`; 300s matches the frontend nginx's proxy timeouts).
   - OIDC: `crossplane/oidc-sparkyfitness.yaml`.
 
 ### infrastructure/ - Production-Specific Glue
@@ -589,7 +589,7 @@ Atlas is the **application layer** for RPCU's production cluster:
 
 ---
 
-**Last Updated**: 2026-12-05 (Added **SparkyFitness** (ns `fitness`, public `fit.rpcu.io`, native Zitadel OIDC on the public project with `public-admin` as admin group, CNPG Postgres, secrets generated in-cluster and backed up to Vault). — Prior: November 2026 (ntfy keeps messages and the mesh's files a year: 10G per file, 50G total, 60Gi volume, 6h HTTPRoute timeouts. — Prior: ntfy keeps messages 3 months (`cache-duration: 2160h`), attachments still 72h. — Prior: ntfy: no ACL lines — members are invited through ntfy's admin API from nixbook-shell; Vault holds only the admin. — Prior: Added **ntfy** (ns `ntfy`, `ntfy.rpcu.io`, deny-all, users/tokens from Vault `secrets-production/ntfy/config`, ACL `mesh-*` in git) for nixbook-shell's mesh between desktops. — Prior: 2026-09-30 (`openchoreo.rpcu.io`: public route exposing only
+**Last Updated**: 2026-12-05 (SparkyFitness HTTPRoute timeouts 15s → 300s for mobile history imports. — Prior: Added **SparkyFitness** (ns `fitness`, public `fit.rpcu.io`, native Zitadel OIDC on the public project with `public-admin` as admin group, CNPG Postgres, secrets generated in-cluster and backed up to Vault). — Prior: November 2026 (ntfy keeps messages and the mesh's files a year: 10G per file, 50G total, 60Gi volume, 6h HTTPRoute timeouts. — Prior: ntfy keeps messages 3 months (`cache-duration: 2160h`), attachments still 72h. — Prior: ntfy: no ACL lines — members are invited through ntfy's admin API from nixbook-shell; Vault holds only the admin. — Prior: Added **ntfy** (ns `ntfy`, `ntfy.rpcu.io`, deny-all, users/tokens from Vault `secrets-production/ntfy/config`, ACL `mesh-*` in git) for nixbook-shell's mesh between desktops. — Prior: 2026-09-30 (`openchoreo.rpcu.io`: public route exposing only
 OpenChoreo's `POST /api/v1alpha1/autobuild` GitHub webhook endpoint → platform
 cluster `gateway-default` `172.16.255.118:80`.) — Prior: 2026-09-28 (Third requests/limits pass from 72h Mimir
 p95/max across 26 files — media apps, oauth2-proxies 5m/16Mi, palworld
