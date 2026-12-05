@@ -293,7 +293,7 @@ with `kustomize.toolkit.fluxcd.io/prune: disabled`):
     `sparkyfitness-uploads` / `sparkyfitness-backup` (5Gi RWO each).
   - `deploy-frontend.yaml` - `sparkyfitness-frontend` (image `codewithcj/sparkyfitness:v1.13.2`,
     nginx on 80): serves the SPA and proxies `/api`, `/uploads`, `/health-data` to the
-    server by FQDN (nginx ignores resolv.conf search domains). Stateless.
+    server by the bare name `sparkyfitness-server`, which the image's entrypoint completes against the pod's search domains (**the cluster domain is `production.local`**, so a `*.svc.cluster.local` FQDN fails with 502s). Stateless.
   - `cnpg.yaml` - CNPG `Cluster` `sparkyfitness-postgres` (1 instance, 5Gi, db
     `sparkyfitness_db`, owner `sparky`). `postInitSQL: ALTER ROLE sparky CREATEROLE`
     so the server can create its restricted runtime role `sparky_app` on first start.
