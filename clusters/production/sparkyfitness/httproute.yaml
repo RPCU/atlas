@@ -13,6 +13,12 @@ spec:
         - path:
             type: PathPrefix
             value: /
+      # kgateway's default 15s request timeout cut the mobile app's history
+      # imports (POST /api/health-data) with "upstream request timeout".
+      # 300s matches the frontend nginx's proxy_read/send_timeout.
+      timeouts:
+        request: "300s"
+        backendRequest: "300s"
       backendRefs:
         - name: sparkyfitness-frontend
           port: 80
