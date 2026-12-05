@@ -31,9 +31,12 @@ spec:
           env:
             - name: SPARKY_FITNESS_FRONTEND_URL
               value: "https://fit.rpcu.io"
-            # FQDN: nginx resolves it itself and ignores resolv.conf search domains.
+            # Bare name on purpose: the image's entrypoint completes it against
+            # resolv.conf's search domains (nginx itself would not). This
+            # cluster's domain is production.local, not cluster.local, so a
+            # hard-coded *.svc.cluster.local FQDN never resolves.
             - name: SPARKY_FITNESS_SERVER_HOST
-              value: "sparkyfitness-server.fitness.svc.cluster.local"
+              value: "sparkyfitness-server"
             - name: SPARKY_FITNESS_SERVER_PORT
               value: "3010"
           readinessProbe:
