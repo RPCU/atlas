@@ -1,0 +1,27 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: sparkyfitness-postgres
+spec:
+  instances: 1
+  enablePDB: false
+  bootstrap:
+    initdb:
+      database: sparkyfitness_db
+      owner: sparky
+      secret:
+        name: sparkyfitness-db
+      # The server creates its restricted runtime role (sparky_app) on first
+      # start, which needs CREATEROLE on the owner (upstream
+      # docs/src/install/external-database.md, option A).
+      postInitSQL:
+        - ALTER ROLE sparky CREATEROLE
+  storage:
+    size: 5Gi
+    # RWO Cinder default StorageClass (argus-provided)
+  resources:
+    requests:
+      memory: 144Mi
+      cpu: 15m
+    limits:
+      memory: 384Mi

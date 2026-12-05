@@ -1,0 +1,155 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sparkyfitness-server
+  labels:
+    app: sparkyfitness-server
+spec:
+  # Single replica on RWO volumes: a surge pod on another node could never
+  # attach them.
+  strategy:
+    type: Recreate
+  replicas: 1
+  selector:
+    matchLabels:
+      app: sparkyfitness-server
+  template:
+    metadata:
+      labels:
+        app: sparkyfitness-server
+    spec:
+      # Above SPARKY_FITNESS_SHUTDOWN_TIMEOUT_SECONDS (15) so running work can finish.
+      terminationGracePeriodSeconds: 20
+      containers:
+        - name: server
+          image: codewithcj/sparkyfitness_server:v1.13.2
+          resources:
+            requests:
+              memory: 256Mi
+              cpu: 20m
+            limits:
+              memory: 1Gi
+          ports:
+            - name: http
+              containerPort: 3010
+          env:
+            - name: TZ
+              value: "Europe/Paris"
+            - name: NODE_ENV
+              value: "production"
+            - name: SPARKY_FITNESS_LOG_LEVEL
+              value: "WARN"
+            - name: SPARKY_FITNESS_SERVER_PORT
+              value: "3010"
+            - name: SPARKY_FITNESS_FRONTEND_URL
+              value: "https://fit.rpcu.io"
+            # client -> kgateway envoy -> frontend nginx -> server
+            - name: SPARKY_FITNESS_TRUSTED_PROXY_HOPS
+              value: "2"
+            # --- Database (CNPG) ---
+            - name: SPARKY_FITNESS_DB_HOST
+              value: "sparkyfitness-postgres-rw"
+            - name: SPARKY_FITNESS_DB_PORT
+              value: "5432"
+            - name: SPARKY_FITNESS_DB_NAME
+              value: "sparkyfitness_db"
+            - name: SPARKY_FITNESS_DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: sparkyfitness-db
+                  key: username
+            - name: SPARKY_FITNESS_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: sparkyfitness-db
+                  key: password
+            - name: SPARKY_FITNESS_APP_DB_USER
+              value: "sparky_app"
+            - name: SPARKY_FITNESS_APP_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: sparkyfitness-app
+                  key: appDbPassword
+            # --- App secrets ---
+            - name: BETTER_AUTH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: sparkyfitness-app
+                  key: betterAuthSecret
+            - name: SPARKY_FITNESS_API_ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: sparkyfitness-app
+                  key: apiEncryptionKey
+            # --- Login: Zitadel SSO only ---
+            # Disabling email login also closes /sign-up/email, so accounts
+            # are only created through Zitadel (OIDC auto-register). Signup
+            # must stay enabled: DISABLE_SIGNUP blocks OIDC account creation
+            # too. Break-glass if SSO breaks: set
+            # SPARKY_FITNESS_FORCE_EMAIL_LOGIN=true.
+            - name: SPARKY_FITNESS_DISABLE_EMAIL_LOGIN
+              value: "true"
+            - name: SPARKY_FITNESS_DISABLE_MAGIC_LINK_LOGIN
+              value: "true"
+            - name: SPARKY_FITNESS_OIDC_AUTH_ENABLED
+              value: "true"
+            - name: SPARKY_FITNESS_OIDC_PROVIDER_SLUG
+              value: "zitadel"
+            - name: SPARKY_FITNESS_OIDC_PROVIDER_NAME
+              value: "Zitadel"
+            - name: SPARKY_FITNESS_OIDC_ISSUER_URL
+              value: "https://rpcu-gabeck.eu1.zitadel.cloud"
+            - name: SPARKY_FITNESS_OIDC_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: sparkyfitness-oidc
+                  key: attribute.client_id
+            - name: SPARKY_FITNESS_OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: sparkyfitness-oidc
+                  key: attribute.client_secret
+            # The Zitadel app uses OIDC_AUTH_METHOD_TYPE_BASIC.
+            - name: SPARKY_FITNESS_OIDC_TOKEN_AUTH_METHOD
+              value: "client_secret_basic"
+            - name: SPARKY_FITNESS_OIDC_SCOPE
+              value: "openid email profile"
+            - name: SPARKY_FITNESS_OIDC_AUTO_REGISTER
+              value: "true"
+            # Read from the "groups" claim (argus groupsClaim action, role
+            # assertion enabled on the Oidc app).
+            - name: SPARKY_FITNESS_OIDC_ADMIN_GROUP
+              value: "public-admin"
+          startupProbe:
+            # Migrations run before the server listens.
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /api/health/ready
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 10
+            failureThreshold: 5
+          volumeMounts:
+            - name: uploads
+              mountPath: /app/SparkyFitnessServer/uploads
+            - name: backup
+              mountPath: /app/SparkyFitnessServer/backup
+      volumes:
+        - name: uploads
+          persistentVolumeClaim:
+            claimName: sparkyfitness-uploads
+        - name: backup
+          persistentVolumeClaim:
+            claimName: sparkyfitness-backup
