@@ -1,0 +1,50 @@
+# nginx serving the SPA and proxying /api, /health-data and /uploads to the
+# server. Stateless.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sparkyfitness-frontend
+  labels:
+    app: sparkyfitness-frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: sparkyfitness-frontend
+  template:
+    metadata:
+      labels:
+        app: sparkyfitness-frontend
+    spec:
+      containers:
+        - name: frontend
+          image: codewithcj/sparkyfitness:v1.13.2
+          resources:
+            requests:
+              memory: 32Mi
+              cpu: 5m
+            limits:
+              memory: 128Mi
+          ports:
+            - name: http
+              containerPort: 80
+          env:
+            - name: SPARKY_FITNESS_FRONTEND_URL
+              value: "https://fit.rpcu.io"
+            # FQDN: nginx resolves it itself and ignores resolv.conf search domains.
+            - name: SPARKY_FITNESS_SERVER_HOST
+              value: "sparkyfitness-server.fitness.svc.cluster.local"
+            - name: SPARKY_FITNESS_SERVER_PORT
+              value: "3010"
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 10
+            failureThreshold: 5

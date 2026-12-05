@@ -123,6 +123,7 @@ the `atlas` Flux Kustomization reconciles):
 - `oidc-jellystat.yaml` - `Oidc` app for jellystat's oauth2-proxy (redirect `https://jellystat.production.rpcu.lan/oauth2/callback`), project `370001231734928333` ("administration"), connection secret `jellystat-oidc` → ns media
 - `oidc-jellysweep.yaml` - `Oidc` app for jellysweep's **native** OIDC login (redirect `https://jellysweep.production.rpcu.lan/auth/oidc/callback`), project `370001231784969038` ("public"), **role assertion enabled** (id/access token + userinfo) so the argus `groupsClaim` action surfaces the `groups` claim jellysweep matches against `admin_group: public-admin`. Connection secret `jellysweep-oidc` → ns media
 - `oidc-zot.yaml` - `Oidc` app for the **zot** container registry's **native** OIDC web-UI login (redirect `https://zot.rpcu.io/zot/auth/callback/oidc`), project `370001231734928333` ("administration"), **role assertion enabled** so the argus `groupsClaim` action surfaces the `groups` claim zot matches against its `admin` group ACL. Connection secret `zot-oidc` → **ns registry** (not media)
+- `oidc-sparkyfitness.yaml` - `Oidc` app for SparkyFitness's **native** OIDC login (redirect `https://fit.rpcu.io/api/auth/sso/callback/zitadel`; the path ends in the env provider slug), project `370001231784969038` ("public"), **role assertion enabled** so the `groups` claim carries `public-admin` (SparkyFitness admin). Connection secret `sparkyfitness-oidc` → **ns fitness**
 
 > **Shared Zitadel ownership.** The Zitadel org `rpcu` (`369994019545117645`)
 > and its projects are OWNED by the argus openstack cluster overlay. Atlas
@@ -273,6 +274,41 @@ are left in place.
     every 45s and clients reconnect with `since`)
   - `servicemonitor.yaml` - scrapes `:9090/metrics` (`release: kube-prometheus-stack`)
 
+**Fitness** (in namespace `fitness`; declared in `sparkyfitness/namespace.yaml`
+with `kustomize.toolkit.fluxcd.io/prune: disabled`):
+
+- `sparkyfitness/` - **SparkyFitness** (upstream `github.com/CodeWithCJ/SparkyFitness`),
+  self-hosted nutrition/exercise tracker. **Public** at `fit.rpcu.io`, **native
+  Zitadel OIDC only** (no oauth2-proxy).
+  - `deploy-server.yaml` - `sparkyfitness-server` (image `codewithcj/sparkyfitness_server:v1.13.2`,
+    port 3010, 1 replica, Recreate). Env-configured OIDC provider slug `zitadel`
+    (issuer `https://rpcu-gabeck.eu1.zitadel.cloud`, `client_secret_basic` to match
+    the app's BASIC auth method, auto-register on, `SPARKY_FITNESS_OIDC_ADMIN_GROUP=public-admin`
+    read from the `groups` claim). `SPARKY_FITNESS_DISABLE_EMAIL_LOGIN=true` also closes
+    `/sign-up/email`, so accounts only come from Zitadel; **do NOT set
+    `SPARKY_FITNESS_DISABLE_SIGNUP=true`** — it blocks OIDC auto-registration too.
+    Break-glass if SSO breaks: `SPARKY_FITNESS_FORCE_EMAIL_LOGIN=true`. Migrations run
+    at start (5-min `startupProbe` on `/api/health`, readiness `/api/health/ready`).
+    `SPARKY_FITNESS_TRUSTED_PROXY_HOPS=2` (envoy + frontend nginx). Mounts PVCs
+    `sparkyfitness-uploads` / `sparkyfitness-backup` (5Gi RWO each).
+  - `deploy-frontend.yaml` - `sparkyfitness-frontend` (image `codewithcj/sparkyfitness:v1.13.2`,
+    nginx on 80): serves the SPA and proxies `/api`, `/uploads`, `/health-data` to the
+    server by FQDN (nginx ignores resolv.conf search domains). Stateless.
+  - `cnpg.yaml` - CNPG `Cluster` `sparkyfitness-postgres` (1 instance, 5Gi, db
+    `sparkyfitness_db`, owner `sparky`). `postInitSQL: ALTER ROLE sparky CREATEROLE`
+    so the server can create its restricted runtime role `sparky_app` on first start.
+  - `secrets.yaml` - **Generated in-cluster** (ESO `Password` generator, `refreshInterval: "0"`,
+    no out-of-band Vault step): `sparkyfitness-db` (basic-auth `sparky`/password, CNPG
+    bootstrap + server) and `sparkyfitness-app` (`appDbPassword`, `betterAuthSecret`,
+    `apiEncryptionKey` = `sha256sum` of a generated seed → 64 hex). **Never rotate**
+    `betterAuthSecret` (logs everyone out, locks out 2FA) or the DB password (CNPG
+    won't follow). Deleting the ExternalSecrets regenerates them — restore from Vault.
+  - `pushsecret.yaml` - PushSecrets backing up `sparkyfitness-oidc` → `secrets-production/sparkyfitness/oidc`,
+    `sparkyfitness-db` → `.../db`, `sparkyfitness-app` → `.../config`.
+  - `service.yaml` (server 3010, frontend 80), `httproute.yaml` - **Public**: `fit.rpcu.io`
+    on `https-external` → `sparkyfitness-frontend:80`.
+  - OIDC: `crossplane/oidc-sparkyfitness.yaml`.
+
 ### infrastructure/ - Production-Specific Glue
 
 **cert-manager/** — NOT a cert-manager install (that comes from Sveltos).
@@ -355,6 +391,7 @@ KV-v2 mount `secrets-production`). Paths in use:
 - `secrets-production/palworld/config` — palworld `ADMIN_PASSWORD`/`SERVER_PASSWORD`/`PLAYIT_SECRET_KEY` (playit sidecar) + `DISCORD_WEBHOOK_URL` (Discord lifecycle notifications), all consumed by the `palworld-secrets` ExternalSecret (**populate out of band**)
 - `secrets-production/dst/config` — DST `CLUSTER_TOKEN` (Klei server token), `CLUSTER_PASSWORD`, `CLUSTER_KEY` (shard link) + `PLAYIT_SECRET_KEY` (DST's own playit agent), consumed by the `dst-secrets` ExternalSecret (**populate out of band**)
 - `secrets-production/ntfy/config` — ntfy `AUTH_USERS` (`khoa:<bcrypt $2a$>:admin`, the hash from `ntfy user hash`) and `AUTH_TOKENS` (`khoa:tk_<29 [a-z0-9]>:totoro`) (**populate out of band**). Only the admin: the mesh's members are invited from the admin's desktop, never added here
+- `secrets-production/sparkyfitness/{config,db,oidc}` — **PushSecrets only** (written BY the cluster, backups of the in-cluster generated SparkyFitness secrets and its Zitadel client). Nothing to populate
 - `secrets-production/zot/htpasswd` — zot CLI basic-auth `htpasswd` file (bcrypt lines, `htpasswd -bBn`; **populate out of band**)
 - `secrets-production/zot/s3` — Ceph S3 `access-key`/`secret-key` for the zot blob store (copy from the argus `rook-ceph` secret `rook-ceph-object-user-rpcu-rpcu`; **populate out of band**)
 - `secrets-production/{jellyfin,radarr,prowlarr,qbittorrent,jellystat,jellysweep,zot,...}/oidc` — **PushSecrets** (written BY the cluster): the Crossplane Oidc connection secrets are pushed UP to Vault for backup/reuse. Note PushSecret requires the per-cluster Vault policy to allow create/update, not just read. (`zot/oidc` is additionally read BACK to template zot's OIDC credentials file.)
@@ -382,6 +419,7 @@ KV-v2 mount `secrets-production`). Paths in use:
 | dst (superjump22) | public-762172                             | `clusters/production/dst/deploy.yaml`                                                                     |
 | zot               | v2.1.19 (image) / 0.1.122 (chart)         | `clusters/production/zot/helmrelease.yaml`                                                                |
 | ntfy              | v2.34.0                                   | `clusters/production/ntfy/deploy.yaml`                                                                    |
+| sparkyfitness     | v1.13.2 (server + frontend images)        | `clusters/production/sparkyfitness/deploy-{server,frontend}.yaml`                                         |
 
 Crossplane / provider-zitadel / kgateway / cert-manager versions are pinned in
 **argus**, not here.
@@ -447,7 +485,7 @@ Reconciliation order (from `clusters/production/`):
 7. **crossplane** → Crossplane Helm install from the ARGUS repo
 8. **crossplane-zitadel** (dependsOn crossplane) → provider-zitadel package from the ARGUS repo
 9. **crossplane-resources** (dependsOn crossplane-zitadel, prune: false) → ProviderConfig + the Oidc apps
-10. **Apps** (applied directly by the `atlas` Kustomization, no per-app Flux Kustomizations): jellyfin, radarr, prowlarr, qbittorrent, sonarr, seerr, bazarr, jellystat, jellysweep, palworld, zot, ntfy — each oauth2-proxy'd app's HelmRelease waits on its `<app>-oidc` connection secret (written by Crossplane) and the cookie-secret ExternalSecret; jellystat additionally waits on the CNPG `jellystat-postgres` cluster; jellysweep + zot use native OIDC (no oauth2-proxy); zot's HelmRelease `dependsOn` its `zot-secret`/`zot-s3`/`zot-oidc-credentials` ExternalSecrets and stores blobs in the argus Ceph S3 store
+10. **Apps** (applied directly by the `atlas` Kustomization, no per-app Flux Kustomizations): jellyfin, radarr, prowlarr, qbittorrent, sonarr, seerr, bazarr, jellystat, jellysweep, palworld, zot, ntfy, sparkyfitness — each oauth2-proxy'd app's HelmRelease waits on its `<app>-oidc` connection secret (written by Crossplane) and the cookie-secret ExternalSecret; jellystat additionally waits on the CNPG `jellystat-postgres` cluster; jellysweep + zot + sparkyfitness use native OIDC; sparkyfitness also waits on the CNPG `sparkyfitness-postgres` cluster (no oauth2-proxy); zot's HelmRelease `dependsOn` its `zot-secret`/`zot-s3`/`zot-oidc-credentials` ExternalSecrets and stores blobs in the argus Ceph S3 store
 
 ---
 
@@ -551,7 +589,7 @@ Atlas is the **application layer** for RPCU's production cluster:
 
 ---
 
-**Last Updated**: November 2026 (ntfy keeps messages and the mesh's files a year: 10G per file, 50G total, 60Gi volume, 6h HTTPRoute timeouts. — Prior: ntfy keeps messages 3 months (`cache-duration: 2160h`), attachments still 72h. — Prior: ntfy: no ACL lines — members are invited through ntfy's admin API from nixbook-shell; Vault holds only the admin. — Prior: Added **ntfy** (ns `ntfy`, `ntfy.rpcu.io`, deny-all, users/tokens from Vault `secrets-production/ntfy/config`, ACL `mesh-*` in git) for nixbook-shell's mesh between desktops. — Prior: 2026-09-30 (`openchoreo.rpcu.io`: public route exposing only
+**Last Updated**: 2026-12-05 (Added **SparkyFitness** (ns `fitness`, public `fit.rpcu.io`, native Zitadel OIDC on the public project with `public-admin` as admin group, CNPG Postgres, secrets generated in-cluster and backed up to Vault). — Prior: November 2026 (ntfy keeps messages and the mesh's files a year: 10G per file, 50G total, 60Gi volume, 6h HTTPRoute timeouts. — Prior: ntfy keeps messages 3 months (`cache-duration: 2160h`), attachments still 72h. — Prior: ntfy: no ACL lines — members are invited through ntfy's admin API from nixbook-shell; Vault holds only the admin. — Prior: Added **ntfy** (ns `ntfy`, `ntfy.rpcu.io`, deny-all, users/tokens from Vault `secrets-production/ntfy/config`, ACL `mesh-*` in git) for nixbook-shell's mesh between desktops. — Prior: 2026-09-30 (`openchoreo.rpcu.io`: public route exposing only
 OpenChoreo's `POST /api/v1alpha1/autobuild` GitHub webhook endpoint → platform
 cluster `gateway-default` `172.16.255.118:80`.) — Prior: 2026-09-28 (Third requests/limits pass from 72h Mimir
 p95/max across 26 files — media apps, oauth2-proxies 5m/16Mi, palworld

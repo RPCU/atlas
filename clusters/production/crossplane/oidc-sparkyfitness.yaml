@@ -1,0 +1,35 @@
+apiVersion: application.zitadel.didactiklabs.io/v1alpha1
+kind: Oidc
+metadata:
+  name: sparkyfitness
+spec:
+  forProvider:
+    # SparkyFitness logs users in natively via OIDC (env-configured provider,
+    # slug "zitadel") and makes members of "public-admin" admins from the
+    # "groups" claim (argus groupsClaim action), so role assertion is on, like
+    # jellysweep.
+    accessTokenRoleAssertion: true
+    accessTokenType: OIDC_TOKEN_TYPE_BEARER
+    additionalOrigins: []
+    appType: OIDC_APP_TYPE_WEB
+    authMethodType: OIDC_AUTH_METHOD_TYPE_BASIC
+    clockSkew: 0s
+    devMode: false
+    grantTypes:
+      - OIDC_GRANT_TYPE_AUTHORIZATION_CODE
+    idTokenRoleAssertion: true
+    idTokenUserinfoAssertion: true
+    name: sparkyfitness
+    orgId: "369994019545117645"
+    postLogoutRedirectUris:
+      - "*"
+    projectId: "370001231784969038" # public
+    redirectUris:
+      - https://fit.rpcu.io/api/auth/sso/callback/zitadel
+    responseTypes:
+      - OIDC_RESPONSE_TYPE_CODE
+    skipNativeAppSuccessPage: false
+    version: OIDC_VERSION_1_0
+  writeConnectionSecretToRef:
+    name: sparkyfitness-oidc
+    namespace: fitness

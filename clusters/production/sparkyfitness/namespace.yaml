@@ -1,0 +1,8 @@
+kind: Namespace
+apiVersion: v1
+metadata:
+  name: fitness
+  annotations:
+    # Keep the namespace (and its PVCs/DB) even if the sparkyfitness dir is
+    # removed from Git, mirroring the media/registry namespace convention.
+    kustomize.toolkit.fluxcd.io/prune: disabled
