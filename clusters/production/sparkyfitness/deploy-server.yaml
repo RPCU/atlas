@@ -26,7 +26,10 @@ spec:
           resources:
             requests:
               memory: 256Mi
-              cpu: 20m
+              # Was 20m: on a busy node the single-threaded server got starved
+              # when the reports page fanned out hundreds of requests, failed
+              # readiness and every call returned 502. Sized to observed use.
+              cpu: 150m
             limits:
               memory: 1Gi
           ports:
@@ -134,6 +137,9 @@ spec:
               port: http
             periodSeconds: 10
             timeoutSeconds: 10
+            # Ride out a minute of request bursts before dropping out of the
+            # Service (502 for everything) instead of the default 30s.
+            failureThreshold: 6
           livenessProbe:
             httpGet:
               path: /api/health

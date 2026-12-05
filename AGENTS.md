@@ -281,7 +281,7 @@ with `kustomize.toolkit.fluxcd.io/prune: disabled`):
   self-hosted nutrition/exercise tracker. **Public** at `fit.rpcu.io`, **native
   Zitadel OIDC only** (no oauth2-proxy).
   - `deploy-server.yaml` - `sparkyfitness-server` (image `codewithcj/sparkyfitness_server:v1.13.2`,
-    port 3010, 1 replica, Recreate). Env-configured OIDC provider slug `zitadel`
+    port 3010, 1 replica, Recreate, **150m CPU request** and readiness `failureThreshold: 6` — at 20m the server was starved on its busy node when the reports page fanned out hundreds of requests, failed readiness and every call returned 502). Env-configured OIDC provider slug `zitadel`
     (issuer `https://rpcu-gabeck.eu1.zitadel.cloud`, `client_secret_basic` to match
     the app's BASIC auth method, auto-register on, `SPARKY_FITNESS_OIDC_ADMIN_GROUP=public-admin`
     read from the `groups` claim). `SPARKY_FITNESS_DISABLE_EMAIL_LOGIN=true` also closes
@@ -295,7 +295,7 @@ with `kustomize.toolkit.fluxcd.io/prune: disabled`):
     nginx on 80): serves the SPA and proxies `/api`, `/uploads`, `/health-data` to the
     server by the bare name `sparkyfitness-server`, which the image's entrypoint completes against the pod's search domains (**the cluster domain is `production.local`**, so a `*.svc.cluster.local` FQDN fails with 502s). Stateless.
   - `cnpg.yaml` - CNPG `Cluster` `sparkyfitness-postgres` (1 instance, 5Gi, db
-    `sparkyfitness_db`, owner `sparky`). `postInitSQL: ALTER ROLE sparky CREATEROLE`
+    `sparkyfitness_db`, owner `sparky`, 100m CPU request). `postInitSQL: ALTER ROLE sparky CREATEROLE`
     so the server can create its restricted runtime role `sparky_app` on first start.
   - `secrets.yaml` - **Generated in-cluster** (ESO `Password` generator, `refreshInterval: "0"`,
     no out-of-band Vault step): `sparkyfitness-db` (basic-auth `sparky`/password, CNPG
@@ -589,7 +589,7 @@ Atlas is the **application layer** for RPCU's production cluster:
 
 ---
 
-**Last Updated**: 2026-12-05 (SparkyFitness HTTPRoute timeouts 15s → 300s for mobile history imports. — Prior: Added **SparkyFitness** (ns `fitness`, public `fit.rpcu.io`, native Zitadel OIDC on the public project with `public-admin` as admin group, CNPG Postgres, secrets generated in-cluster and backed up to Vault). — Prior: November 2026 (ntfy keeps messages and the mesh's files a year: 10G per file, 50G total, 60Gi volume, 6h HTTPRoute timeouts. — Prior: ntfy keeps messages 3 months (`cache-duration: 2160h`), attachments still 72h. — Prior: ntfy: no ACL lines — members are invited through ntfy's admin API from nixbook-shell; Vault holds only the admin. — Prior: Added **ntfy** (ns `ntfy`, `ntfy.rpcu.io`, deny-all, users/tokens from Vault `secrets-production/ntfy/config`, ACL `mesh-*` in git) for nixbook-shell's mesh between desktops. — Prior: 2026-09-30 (`openchoreo.rpcu.io`: public route exposing only
+**Last Updated**: 2026-12-05 (SparkyFitness CPU requests raised (server 20m → 150m, Postgres 15m → 100m) and readiness tolerance to 60s after 502s under load. — Prior: SparkyFitness HTTPRoute timeouts 15s → 300s for mobile history imports. — Prior: Added **SparkyFitness** (ns `fitness`, public `fit.rpcu.io`, native Zitadel OIDC on the public project with `public-admin` as admin group, CNPG Postgres, secrets generated in-cluster and backed up to Vault). — Prior: November 2026 (ntfy keeps messages and the mesh's files a year: 10G per file, 50G total, 60Gi volume, 6h HTTPRoute timeouts. — Prior: ntfy keeps messages 3 months (`cache-duration: 2160h`), attachments still 72h. — Prior: ntfy: no ACL lines — members are invited through ntfy's admin API from nixbook-shell; Vault holds only the admin. — Prior: Added **ntfy** (ns `ntfy`, `ntfy.rpcu.io`, deny-all, users/tokens from Vault `secrets-production/ntfy/config`, ACL `mesh-*` in git) for nixbook-shell's mesh between desktops. — Prior: 2026-09-30 (`openchoreo.rpcu.io`: public route exposing only
 OpenChoreo's `POST /api/v1alpha1/autobuild` GitHub webhook endpoint → platform
 cluster `gateway-default` `172.16.255.118:80`.) — Prior: 2026-09-28 (Third requests/limits pass from 72h Mimir
 p95/max across 26 files — media apps, oauth2-proxies 5m/16Mi, palworld
