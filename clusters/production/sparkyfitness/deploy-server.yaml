@@ -26,10 +26,10 @@ spec:
           resources:
             requests:
               memory: 256Mi
-              # Was 20m: on a busy node the single-threaded server got starved
-              # when the reports page fanned out hundreds of requests, failed
-              # readiness and every call returned 502. Sized to observed use.
-              cpu: 150m
+              # Was 20m, then 150m: the web UI fans out ~5 requests per workout
+              # (hundreds of workouts) and on a near-saturated node the CPU share
+              # follows the request. 300m is the most both workers can still fit.
+              cpu: 300m
             limits:
               memory: 1Gi
           ports:
@@ -131,22 +131,24 @@ spec:
             periodSeconds: 5
             timeoutSeconds: 5
             failureThreshold: 60
+          # Single replica: failing readiness only turns "slow" into "502 for
+          # everything", so readiness uses the light /api/health (/ready runs
+          # auth + DB checks with 2s internal timeouts that fail under load) and
+          # both probes ride out several minutes of request bursts.
           readinessProbe:
             httpGet:
-              path: /api/health/ready
+              path: /api/health
               port: http
             periodSeconds: 10
             timeoutSeconds: 10
-            # Ride out a minute of request bursts before dropping out of the
-            # Service (502 for everything) instead of the default 30s.
-            failureThreshold: 6
+            failureThreshold: 18
           livenessProbe:
             httpGet:
               path: /api/health
               port: http
             periodSeconds: 20
             timeoutSeconds: 10
-            failureThreshold: 5
+            failureThreshold: 15
           volumeMounts:
             - name: uploads
               mountPath: /app/SparkyFitnessServer/uploads
