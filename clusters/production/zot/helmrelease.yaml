@@ -7,7 +7,7 @@ spec:
   chart:
     spec:
       chart: zot
-      version: 0.1.132
+      version: 0.1.137
       sourceRef:
         kind: HelmRepository
         name: project-zot
