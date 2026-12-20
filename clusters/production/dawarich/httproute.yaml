@@ -12,6 +12,23 @@ spec:
   hostnames:
     - "dawarich.rpcu.io"
   rules:
+    # Workaround for upstream Freika/dawarich#4150 (1.26.0): the API key / QR
+    # code page sends `Referrer-Policy: no-referrer`, so browsers POST its form
+    # with `Origin: null` and Rails' origin CSRF check answers 422. same-origin
+    # still keeps the referrer from leaving the site. Drop once fixed upstream.
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /settings/api_key
+      filters:
+        - type: ResponseHeaderModifier
+          responseHeaderModifier:
+            set:
+              - name: Referrer-Policy
+                value: same-origin
+      backendRefs:
+        - name: dawarich
+          port: 3000
     - matches:
         - path:
             type: PathPrefix
