@@ -374,6 +374,21 @@ argus/Sveltos-delivered:
   hardlinks between downloads and library folders (required for the \*arr stack).
   This replaced the former 4 separate PVCs (`movies`, `tvshows`, `animes`,
   `qbittorrent-downloads`) which could not support cross-PVC hardlinks.
+- **Storage hygiene (2026-12-20 audit):** no duplicates — radarr/sonarr
+  `copyUsingHardlinks: true`, no recycle bin, qBittorrent saves straight to
+  `/media/downloads` (no incomplete dir); a seeding download costs nothing
+  while its library hardlink exists. The leak is **deleting a title from the
+  library (jellysweep, or radarr/sonarr delete) leaves its torrent seeding** →
+  the download becomes the only copy (`find /media/downloads -type f -links 1`).
+  ~52 GiB of such orphans were removed. qBittorrent now has a global share limit
+  **ratio 1.0 → "Remove torrent and its files"** (`Session\GlobalMaxRatio=1`,
+  `Session\ShareLimitAction=RemoveWithContent`) — set via the WebUI/API and
+  stored ONLY in `qBittorrent.conf` on the `qbittorrent-config` PVC (not in git;
+  lost if that PVC is recreated). Removal only drops the downloads hardlink;
+  the library copy stays. Most indexers are **private** (C411, AvistaZ,
+  PrivateHD): never delete a torrent before the tracker's seed requirement.
+  Torrents that never reach 1.0 (most sit stalled at ~0.0x) are NOT removed
+  by this rule — re-run the `-links 1` check periodically.
 - PVC `spec` is immutable once created (except size increase). Changing a
   PVC's `storageClassName` in Git requires deleting/recreating the live PVC
   (data migration!) — never do this casually on the media libraries.
