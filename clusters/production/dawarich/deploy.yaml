@@ -89,6 +89,20 @@ spec:
             # Bare service name: the cluster domain is production.local.
             - name: REDIS_URL
               value: "redis://dawarich-redis:6379"
+            # --- Reverse geocoding: ChibiGeo (hosted Photon) ---
+            # Pinned here, so Settings -> Instance shows it read-only. Rate
+            # defaults to 1 req/s for ChibiGeo (capped at 25): raise it with
+            # REVERSE_GEOCODING_RPS if the plan allows.
+            - name: PHOTON_API_HOST
+              value: "app.chibigeo.com/v1/photon"
+            - name: PHOTON_API_USE_HTTPS
+              value: "true"
+            - name: PHOTON_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: dawarich-geocoding
+                  key: apiKey
+                  optional: true
             # --- Login: Zitadel SSO only ---
             - name: OIDC_PROVIDER_NAME
               value: "Zitadel"
