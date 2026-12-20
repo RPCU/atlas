@@ -1,0 +1,160 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dawarich
+  labels:
+    app: dawarich
+spec:
+  # Single replica on an RWO volume: a surge pod on another node could never
+  # attach it.
+  strategy:
+    type: Recreate
+  replicas: 1
+  selector:
+    matchLabels:
+      app: dawarich
+  template:
+    metadata:
+      labels:
+        app: dawarich
+    spec:
+      # Upstream compose: stop_grace_period 60s (embedded Sidekiq drains jobs).
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: dawarich
+          image: freikin/dawarich:1.26.0
+          # The entrypoint waits for Postgres, runs schema + data migrations
+          # and seeds (countries, time zones, regions) before starting Puma.
+          command: ["web-entrypoint.sh"]
+          args: ["bin/rails", "server", "-p", "3000", "-b", "::"]
+          resources:
+            requests:
+              memory: 512Mi
+              cpu: 100m
+            limits:
+              memory: 2Gi
+          ports:
+            - name: http
+              containerPort: 3000
+          env:
+            - name: RAILS_ENV
+              value: "production"
+            - name: TIME_ZONE
+              value: "Europe/Paris"
+            - name: SELF_HOSTED
+              value: "true"
+            - name: STORE_GEODATA
+              value: "true"
+            - name: RAILS_LOG_TO_STDOUT
+              value: "true"
+            - name: PROMETHEUS_EXPORTER_ENABLED
+              value: "false"
+            # Puma and Sidekiq in one process, like the upstream compose.
+            - name: SIDEKIQ_EMBEDDED
+              value: "true"
+            - name: WEB_CONCURRENCY
+              value: "0"
+            - name: BACKGROUND_PROCESSING_CONCURRENCY
+              value: "2"
+            # --- Public URL ---
+            - name: APPLICATION_HOSTS
+              value: "dawarich.rpcu.io"
+            # force_ssl: envoy sends X-Forwarded-Proto: https.
+            - name: APPLICATION_PROTOCOL
+              value: "https"
+            - name: APPLICATION_URL
+              value: "https://dawarich.rpcu.io"
+            - name: SECRET_KEY_BASE
+              valueFrom:
+                secretKeyRef:
+                  name: dawarich-app
+                  key: secretKeyBase
+            # --- Database (CNPG, PostGIS) ---
+            - name: DATABASE_HOST
+              value: "dawarich-postgres-rw"
+            - name: DATABASE_PORT
+              value: "5432"
+            - name: DATABASE_NAME
+              value: "dawarich_production"
+            - name: DATABASE_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: dawarich-db
+                  key: username
+            - name: DATABASE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: dawarich-db
+                  key: password
+            # Bare service name: the cluster domain is production.local.
+            - name: REDIS_URL
+              value: "redis://dawarich-redis:6379"
+            # --- Login: Zitadel SSO only ---
+            - name: OIDC_PROVIDER_NAME
+              value: "Zitadel"
+            - name: OIDC_ISSUER
+              value: "https://rpcu-gabeck.eu1.zitadel.cloud"
+            - name: OIDC_REDIRECT_URI
+              value: "https://dawarich.rpcu.io/users/auth/openid_connect/callback"
+            - name: OIDC_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: dawarich-oidc
+                  key: attribute.client_id
+            - name: OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: dawarich-oidc
+                  key: attribute.client_secret
+            - name: OIDC_AUTO_REGISTER
+              value: "true"
+            # No password sign-up or sign-in: accounts only come from Zitadel.
+            # Break-glass if SSO breaks: ALLOW_EMAIL_PASSWORD_LOGIN=true.
+            - name: ALLOW_EMAIL_PASSWORD_REGISTRATION
+              value: "false"
+            - name: ALLOW_EMAIL_PASSWORD_LOGIN
+              value: "false"
+          # /api/v1/health is excluded from host authorization upstream; the
+          # header keeps force_ssl from redirecting the kubelet's plain HTTP.
+          startupProbe:
+            # First start loads country/time-zone/region boundaries.
+            httpGet:
+              path: /api/v1/health
+              port: http
+              httpHeaders:
+                - name: X-Forwarded-Proto
+                  value: https
+            periodSeconds: 10
+            timeoutSeconds: 10
+            failureThreshold: 90
+          readinessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: http
+              httpHeaders:
+                - name: X-Forwarded-Proto
+                  value: https
+            periodSeconds: 10
+            timeoutSeconds: 10
+            failureThreshold: 6
+          livenessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: http
+              httpHeaders:
+                - name: X-Forwarded-Proto
+                  value: https
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 5
+          volumeMounts:
+            - name: storage
+              mountPath: /var/app/storage
+              subPath: storage
+            - name: storage
+              mountPath: /var/app/tmp/imports/watched
+              subPath: watched
+      volumes:
+        - name: storage
+          persistentVolumeClaim:
+            claimName: dawarich-storage

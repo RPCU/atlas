@@ -22,4 +22,5 @@ resources:
   - oidc-jellysweep.yaml
   - oidc-zot.yaml
   - oidc-sparkyfitness.yaml
+  - oidc-dawarich.yaml
   - oidc-openchoreo-thunderid.yaml

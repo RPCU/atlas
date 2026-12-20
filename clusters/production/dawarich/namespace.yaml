@@ -1,0 +1,8 @@
+kind: Namespace
+apiVersion: v1
+metadata:
+  name: dawarich
+  annotations:
+    # Keep the namespace (and its PVCs/DB) even if the dawarich dir is removed
+    # from Git, mirroring the media/registry/fitness namespace convention.
+    kustomize.toolkit.fluxcd.io/prune: disabled

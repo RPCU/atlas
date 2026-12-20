@@ -1,0 +1,43 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: dawarich-postgres
+spec:
+  instances: 1
+  enablePDB: false
+  # Dawarich needs PostGIS (CNPG's own PostGIS operand image). Not an
+  # `image:` key, so Renovate does not track it: bump by hand.
+  imageName: ghcr.io/cloudnative-pg/postgis:17.12-3.7.0-standard-trixie
+  bootstrap:
+    initdb:
+      database: dawarich_production
+      owner: dawarich
+      secret:
+        name: dawarich-db
+      # Runs as superuser in dawarich_production. postgis is not a trusted
+      # extension, so the app owner could not create it in its migrations.
+      postInitApplicationSQL:
+        - CREATE EXTENSION IF NOT EXISTS postgis
+        - CREATE EXTENSION IF NOT EXISTS pgcrypto
+        # Close the public first-admin form (/setup, open until a user exists
+        # or this key is set) before the app is ever reachable. The first
+        # admin is the first Zitadel login, promoted by hand (see AGENTS.md).
+        - >-
+          CREATE TABLE IF NOT EXISTS ar_internal_metadata (
+          key character varying PRIMARY KEY, value character varying,
+          created_at timestamp(6) without time zone NOT NULL,
+          updated_at timestamp(6) without time zone NOT NULL)
+        - ALTER TABLE ar_internal_metadata OWNER TO dawarich
+        - >-
+          INSERT INTO ar_internal_metadata (key, value, created_at, updated_at)
+          VALUES ('first_admin_setup_complete', 'true', now(), now())
+          ON CONFLICT (key) DO NOTHING
+  storage:
+    size: 10Gi
+    # RWO Cinder default StorageClass (argus-provided)
+  resources:
+    requests:
+      memory: 256Mi
+      cpu: 50m
+    limits:
+      memory: 768Mi
