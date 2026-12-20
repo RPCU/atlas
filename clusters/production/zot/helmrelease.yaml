@@ -29,6 +29,13 @@ spec:
       # Full-featured image (ui/search/metrics extensions used in config.json).
       tag: v2.1.24
     replicaCount: 1
+    # zot >= 2.1.24 parses repo metadata (and rebuilds the dedupe index) before
+    # /startupz turns green; the chart default (3 x 10s) killed it twice on the
+    # 2.1.24 rollout. Allow up to ~5 min.
+    startupProbe:
+      initialDelaySeconds: 5
+      periodSeconds: 10
+      failureThreshold: 30
     strategy:
       type: Recreate
     service:

@@ -183,9 +183,11 @@ the `atlas` Flux Kustomization reconciles):
 **Registry** (in namespace `registry`; the namespace is declared in
 `zot/namespace.yaml` with `kustomize.toolkit.fluxcd.io/prune: disabled`):
 
-- `zot/` - **zot** OCI registry (Helm chart `project-zot/zot` 0.1.122, image
-  `ghcr.io/project-zot/zot:v2.1.19`, full-featured image with ui/search/metrics
-  extensions). Applied directly by the `atlas` Kustomization (no per-app Flux
+- `zot/` - **zot** OCI registry (Helm chart `project-zot/zot` 0.1.137, image
+  `ghcr.io/project-zot/zot:v2.1.24`, full-featured image with ui/search/metrics
+  extensions). `startupProbe.failureThreshold: 30` (~5 min): since 2.1.24 zot
+  parses repo metadata before `/startupz` passes and the chart default (~35s)
+  killed it on rollout. Applied directly by the `atlas` Kustomization (no per-app Flux
   Kustomization); the HelmRelease `dependsOn` its three ExternalSecrets.
   - `namespace.yaml` - Namespace `registry` (prune disabled)
   - `helmrepo.yaml` - HelmRepository `project-zot` → `http://zotregistry.dev/helm-charts`
@@ -590,7 +592,7 @@ Atlas is the **application layer** for RPCU's production cluster:
 
 ---
 
-**Last Updated**: 2026-12-05 (`upgrades-external` `HTTPListenerPolicy` → `ListenerPolicy` ahead of kgateway 2.5. — Prior: SparkyFitness server CPU request 300m and burst-tolerant probes (readiness on `/api/health`, 3–5 min thresholds). — Prior: SparkyFitness CPU requests raised (server 20m → 150m, Postgres 15m → 100m) and readiness tolerance to 60s after 502s under load. — Prior: SparkyFitness HTTPRoute timeouts 15s → 300s for mobile history imports. — Prior: Added **SparkyFitness** (ns `fitness`, public `fit.rpcu.io`, native Zitadel OIDC on the public project with `public-admin` as admin group, CNPG Postgres, secrets generated in-cluster and backed up to Vault). — Prior: November 2026 (ntfy keeps messages and the mesh's files a year: 10G per file, 50G total, 60Gi volume, 6h HTTPRoute timeouts. — Prior: ntfy keeps messages 3 months (`cache-duration: 2160h`), attachments still 72h. — Prior: ntfy: no ACL lines — members are invited through ntfy's admin API from nixbook-shell; Vault holds only the admin. — Prior: Added **ntfy** (ns `ntfy`, `ntfy.rpcu.io`, deny-all, users/tokens from Vault `secrets-production/ntfy/config`, ACL `mesh-*` in git) for nixbook-shell's mesh between desktops. — Prior: 2026-09-30 (`openchoreo.rpcu.io`: public route exposing only
+**Last Updated**: 2026-12-20 (zot startup probe raised to ~5 min after the 2.1.24 rollout was killed twice during metadata parsing; zot pin refreshed to chart 0.1.137 / v2.1.24. — Prior: 2026-12-05 `upgrades-external` `HTTPListenerPolicy` → `ListenerPolicy` ahead of kgateway 2.5. — Prior: SparkyFitness server CPU request 300m and burst-tolerant probes (readiness on `/api/health`, 3–5 min thresholds). — Prior: SparkyFitness CPU requests raised (server 20m → 150m, Postgres 15m → 100m) and readiness tolerance to 60s after 502s under load. — Prior: SparkyFitness HTTPRoute timeouts 15s → 300s for mobile history imports. — Prior: Added **SparkyFitness** (ns `fitness`, public `fit.rpcu.io`, native Zitadel OIDC on the public project with `public-admin` as admin group, CNPG Postgres, secrets generated in-cluster and backed up to Vault). — Prior: November 2026 (ntfy keeps messages and the mesh's files a year: 10G per file, 50G total, 60Gi volume, 6h HTTPRoute timeouts. — Prior: ntfy keeps messages 3 months (`cache-duration: 2160h`), attachments still 72h. — Prior: ntfy: no ACL lines — members are invited through ntfy's admin API from nixbook-shell; Vault holds only the admin. — Prior: Added **ntfy** (ns `ntfy`, `ntfy.rpcu.io`, deny-all, users/tokens from Vault `secrets-production/ntfy/config`, ACL `mesh-*` in git) for nixbook-shell's mesh between desktops. — Prior: 2026-09-30 (`openchoreo.rpcu.io`: public route exposing only
 OpenChoreo's `POST /api/v1alpha1/autobuild` GitHub webhook endpoint → platform
 cluster `gateway-default` `172.16.255.118:80`.) — Prior: 2026-09-28 (Third requests/limits pass from 72h Mimir
 p95/max across 26 files — media apps, oauth2-proxies 5m/16Mi, palworld
