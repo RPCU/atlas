@@ -354,11 +354,9 @@ with `kustomize.toolkit.fluxcd.io/prune: disabled`):
     pod still starts). Env reads at boot: `kubectl -n dawarich rollout restart deploy/dawarich` after
     setting/rotating the key.
   - **Geocoding**: **ChibiGeo** (Dawarich's hosted Photon), `PHOTON_API_HOST=app.chibigeo.com/v1/photon`,
-    HTTPS, key header `X-Api-Key`. Default rate 1 req/s (cap 25, `REVERSE_GEOCODING_RPS`). Countries do
-    NOT need it: `points.country_id` comes from the seeded PostGIS `countries` borders (`ST_Contains`);
-    a Google Takeout import left them NULL, backfilled 2026-12-20 with one set-based `UPDATE points …
-    FROM countries … ST_Contains(c.geom, p.lonlat::geometry)` (the upstream path is
-    `DataMigrations::StartSettingsPointsCountryIdsJob`, one job per point).
+    HTTPS, key header `X-Api-Key`. Default rate 1 req/s (cap 25, `REVERSE_GEOCODING_RPS`). Geocoding also sets `points.country_id`
+    (matched against the seeded PostGIS `countries` table); offline alternative without a
+    provider: `DataMigrations::StartSettingsPointsCountryIdsJob` (`ST_Contains` per point).
   - `pushsecret.yaml` - backups to Vault `secrets-production/dawarich/{oidc,db,config}`.
   - `service.yaml` (3000), `httproute.yaml` - **Public**: `dawarich.rpcu.io` on
     `https-external`, 600s timeouts (large GPX/Takeout uploads). A second rule on
