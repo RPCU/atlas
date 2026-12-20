@@ -1,0 +1,35 @@
+apiVersion: application.zitadel.didactiklabs.io/v1alpha1
+kind: Oidc
+metadata:
+  name: dawarich
+spec:
+  forProvider:
+    # Dawarich logs users in natively via OIDC (omniauth openid_connect,
+    # discovery on the issuer). It has no group-to-admin mapping, so no role
+    # assertion is needed: admins are promoted in the app.
+    accessTokenRoleAssertion: false
+    accessTokenType: OIDC_TOKEN_TYPE_BEARER
+    additionalOrigins: []
+    appType: OIDC_APP_TYPE_WEB
+    authMethodType: OIDC_AUTH_METHOD_TYPE_BASIC
+    clockSkew: 0s
+    devMode: false
+    grantTypes:
+      - OIDC_GRANT_TYPE_AUTHORIZATION_CODE
+    idTokenRoleAssertion: false
+    # email/name in the ID token, which omniauth reads for auto-registration.
+    idTokenUserinfoAssertion: true
+    name: dawarich
+    orgId: "369994019545117645"
+    postLogoutRedirectUris:
+      - "*"
+    projectId: "370001231784969038" # public
+    redirectUris:
+      - https://dawarich.rpcu.io/users/auth/openid_connect/callback
+    responseTypes:
+      - OIDC_RESPONSE_TYPE_CODE
+    skipNativeAppSuccessPage: false
+    version: OIDC_VERSION_1_0
+  writeConnectionSecretToRef:
+    name: dawarich-oidc
+    namespace: dawarich
