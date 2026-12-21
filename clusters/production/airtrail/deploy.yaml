@@ -70,12 +70,13 @@ spec:
               value: client_secret_basic
             - name: OAUTH_SCOPE
               value: "openid profile email"
-            # OIDC users can never become the owner (only /setup creates it),
-            # so the owner is created in-cluster and links its Zitadel login
-            # under Settings -> Security. No auto-registration: an SSO login
-            # before linking would otherwise create a second, plain account.
+            # Any Zitadel user (public project) gets an account on first SSO
+            # login, with the default role. OIDC users never become the owner
+            # (only /setup creates it): the in-cluster "admin" owner links its
+            # Zitadel login under Settings -> Security, or it gets a second,
+            # plain account.
             - name: OAUTH_AUTO_REGISTER
-              value: "false"
+              value: "true"
             - name: OAUTH_BUTTON_TEXT
               value: "Log in with Zitadel"
             - name: OAUTH_SYNC_PICTURE
