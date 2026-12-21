@@ -1,0 +1,39 @@
+# Public, no oauth2-proxy: login is AirTrail's native Zitadel OIDC, and its
+# API (Dawarich/TREK flight import) is called with per-user API keys, which a
+# proxy login would block.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: airtrail
+spec:
+  parentRefs:
+    - name: https-external
+      namespace: kgateway-system
+  hostnames:
+    - "airtrail.rpcu.io"
+  rules:
+    # The first-user form makes whoever submits it the instance OWNER, and it
+    # stays open while the database has no users. Never reachable from the
+    # internet: the owner is created in-cluster (AGENTS.md), and the form is
+    # useless afterwards anyway.
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /setup
+        - path:
+            type: PathPrefix
+            value: /api/users/setup
+      filters:
+        - type: RequestRedirect
+          requestRedirect:
+            path:
+              type: ReplaceFullPath
+              replaceFullPath: /login
+            statusCode: 302
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: airtrail
+          port: 3000
