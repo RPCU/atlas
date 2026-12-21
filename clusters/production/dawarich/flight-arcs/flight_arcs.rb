@@ -28,7 +28,7 @@ IMPORT_NAME = 'Flight arcs from AirTrail (synthetic)'
 NEAR_M = 60_000
 STEP_KM = 15.0
 CRUISE_KMH = 820.0
-STRAY_M = 100_000
+STRAY_M = 25_000 # GPS fixes further than this off the flight path are cell/wifi guesses
 
 def great_circle(lat1, lon1, lat2, lon2, n)
   r = Math::PI / 180
@@ -181,8 +181,13 @@ User.joins(:flights).distinct.find_each do |user|
     import ||= user.imports.create!(name: IMPORT_NAME, skip_background_processing: true, status: :completed)
     drop.(flight.id) if had
     now = Time.current
+    # Tracks are built per tracker: share the tracker of the real fixes around
+    # the flight, or the arc becomes a second track overlapping the real one.
+    tracker = user.points.where.not(tracker_id: nil).where(timestamp: ..rows.first[2])
+                  .order(timestamp: :desc).pick(:tracker_id) ||
+              user.points.where.not(tracker_id: nil).order(:timestamp).pick(:tracker_id)
     Point.insert_all(rows.map do |la, lo, ts|
-      { user_id: user.id, import_id: import.id, lonlat: "POINT(#{lo.round(6)} #{la.round(6)})", timestamp: ts,
+      { user_id: user.id, import_id: import.id, tracker_id: tracker, lonlat: "POINT(#{lo.round(6)} #{la.round(6)})", timestamp: ts,
         raw_data: { 'synthetic' => 'airtrail_flight', 'flight_id' => flight.id.to_s, 'flight_sig' => sig },
         reverse_geocoded_at: now, created_at: now, updated_at: now }
     end)
