@@ -7,8 +7,13 @@ metadata:
   name: airtrail
 spec:
   parentRefs:
+    # HTTPS listener only. Attached to the :80 listener too, this route would
+    # outrank the catch-all https-redirect-external there and serve plain
+    # HTTP; AirTrail does not redirect itself and rejects form POSTs (login)
+    # whose Origin is http:// ("This address doesn't match AirTrail's ORIGIN").
     - name: https-external
       namespace: kgateway-system
+      sectionName: https
   hostnames:
     - "airtrail.rpcu.io"
   rules:
