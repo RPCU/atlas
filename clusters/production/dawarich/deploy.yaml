@@ -168,7 +168,15 @@ spec:
             - name: storage
               mountPath: /var/app/tmp/imports/watched
               subPath: watched
+            # atlas patch: Wrapped shares this instance's link, not dawarich.app
+            - name: patches
+              mountPath: /var/app/config/initializers/zz_atlas_wrapped_share_link.rb
+              subPath: wrapped_share_link.rb
+              readOnly: true
       volumes:
+        - name: patches
+          configMap:
+            name: dawarich-patches
         - name: storage
           persistentVolumeClaim:
             claimName: dawarich-storage
