@@ -6,7 +6,9 @@
 #
 # For every flight synced from AirTrail (Flight model):
 # - finds the flight window: the last fix near the departure airport followed
-#   by a fix near the arrival airport, long enough to have flown;
+#   by a fix near the arrival airport, long enough to have flown; without a
+#   fix at an airport (photo-only trips), the flight is anchored on the
+#   airports, timed from AirTrail or the fix at the other airport;
 # - real data wins: only holes wider than HOLE_KM between real fixes inside
 #   that window are filled (a fully recorded flight gets nothing, and loses
 #   earlier synthetic points), along the flight's AirTrail track when it has
@@ -81,9 +83,34 @@ def flight_window(user, flight, import_id)
     b = pts.find { |pt| pt[1] > a[1] && near.(pt, to) }
     [a, b] if b && (b[1] - a[1]) >= min_gap
   end.min_by { |a, b| b[1] - a[1] }
-  return unless best
+  return [pts.select { |pt| pt[1].between?(best[0][1], best[1][1]) }, km] if best
 
-  [pts.select { |pt| pt[1].between?(best[0][1], best[1][1]) }, km]
+  anchored_window(flight, pts, from, to, km, near)
+end
+
+# No real fix at one or both airports (e.g. only photos from that trip): anchor
+# the flight on the airports themselves. Anchors have id nil and are emitted
+# as synthetic points. Times: AirTrail's departure/arrival if set, else from
+# the real fix at the arrival (or departure) airport on the day, else midday
+# UTC on the flight date. Skipped if real fixes fall inside the flight.
+def anchored_window(flight, pts, from, to, km, near)
+  air = (km / CRUISE_KMH * 3600).round + 1200
+  day = flight.flight_date.beginning_of_day.to_i..flight.flight_date.end_of_day.to_i
+  dep = flight.departure_time&.to_i
+  arr = flight.arrival_time&.to_i
+  if dep.nil? && arr.nil?
+    landed = pts.find { |pt| day.cover?(pt[1]) && near.(pt, to) }
+    left = pts.reverse.find { |pt| day.cover?(pt[1]) && near.(pt, from) }
+    if landed then arr = landed[1] - 1800
+    elsif left then dep = left[1] + 1800
+    else dep = flight.flight_date.beginning_of_day.to_i + 12 * 3600 - air / 2
+    end
+  end
+  dep ||= arr - air
+  arr ||= dep + air
+  return if arr <= dep || arr > Time.current.to_i || pts.any? { |pt| pt[1] > dep && pt[1] < arr }
+
+  [[[nil, dep, *from], [nil, arr, *to]], km]
 end
 
 def nearest_index(path, ll)
@@ -162,6 +189,11 @@ User.joins(:flights).distinct.find_each do |user|
     strays = flag_strays(window, path, label)
     window = window.reject { |pt| strays.include?(pt[0]) }
     holes = fill_holes(window, path)
+    # airport anchors (no real fix there) become synthetic points too
+    if window.first[0].nil? && holes.any?
+      holes.first.unshift([window.first[2], window.first[3], window.first[1]])
+    end
+    holes.last.push([window.last[2], window.last[3], window.last[1]]) if window.last[0].nil? && holes.any?
     # signature: the flight as synced from AirTrail plus the real fixes bounding each hole
     sig = Digest::SHA1.hexdigest([flight.updated_at.to_i, holes.map { |h| [h.first[2], h.last[2]] }].to_json)[0, 16]
     had = existing.key?(flight.id.to_s)
