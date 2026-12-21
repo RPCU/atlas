@@ -11,3 +11,8 @@ resources:
   - deploy.yaml
   - service.yaml
   - httproute.yaml
+  - cronjob-flight-arcs.yaml
+configMapGenerator:
+  - name: dawarich-flight-arcs
+    files:
+      - flight-arcs/flight_arcs.rb

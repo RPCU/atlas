@@ -1,0 +1,81 @@
+# Nightly: synthetic in-flight points for AirTrail flights (see
+# flight-arcs/flight_arcs.rb), after Dawarich's own AirTrail sync at 02:00.
+# Same image and DB/Redis settings as deploy.yaml; the jobs it enqueues
+# (track rebuilds, stats) run in the main pod's embedded Sidekiq.
+# Run now: kubectl -n dawarich create job --from=cronjob/dawarich-flight-arcs flight-arcs-manual
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: dawarich-flight-arcs
+spec:
+  schedule: "30 3 * * *"
+  timeZone: Europe/Paris
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 1800
+      ttlSecondsAfterFinished: 86400
+      template:
+        metadata:
+          labels:
+            app: dawarich-flight-arcs
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: flight-arcs
+              # Keep in step with deploy.yaml.
+              image: freikin/dawarich:1.26.0
+              command: ["bin/rails", "runner", "/scripts/flight_arcs.rb"]
+              resources:
+                requests:
+                  memory: 384Mi
+                  cpu: 50m
+                limits:
+                  memory: 1Gi
+              env:
+                - name: RAILS_ENV
+                  value: "production"
+                - name: TIME_ZONE
+                  value: "Europe/Paris"
+                - name: SELF_HOSTED
+                  value: "true"
+                - name: RAILS_LOG_TO_STDOUT
+                  value: "true"
+                - name: APPLICATION_HOSTS
+                  value: "dawarich.rpcu.io"
+                - name: APPLICATION_PROTOCOL
+                  value: "https"
+                - name: SECRET_KEY_BASE
+                  valueFrom:
+                    secretKeyRef:
+                      name: dawarich-app
+                      key: secretKeyBase
+                - name: DATABASE_HOST
+                  value: "dawarich-postgres-rw"
+                - name: DATABASE_PORT
+                  value: "5432"
+                - name: DATABASE_NAME
+                  value: "dawarich_production"
+                - name: DATABASE_USERNAME
+                  valueFrom:
+                    secretKeyRef:
+                      name: dawarich-db
+                      key: username
+                - name: DATABASE_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: dawarich-db
+                      key: password
+                - name: REDIS_URL
+                  value: "redis://dawarich-redis:6379"
+              volumeMounts:
+                - name: scripts
+                  mountPath: /scripts
+                  readOnly: true
+          volumes:
+            - name: scripts
+              configMap:
+                name: dawarich-flight-arcs
