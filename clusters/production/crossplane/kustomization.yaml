@@ -23,4 +23,5 @@ resources:
   - oidc-zot.yaml
   - oidc-sparkyfitness.yaml
   - oidc-dawarich.yaml
+  - oidc-airtrail.yaml
   - oidc-openchoreo-thunderid.yaml

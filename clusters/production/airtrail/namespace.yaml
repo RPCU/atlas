@@ -1,0 +1,8 @@
+kind: Namespace
+apiVersion: v1
+metadata:
+  name: airtrail
+  annotations:
+    # Keep the namespace (and its DB/uploads) even if the airtrail dir is
+    # removed from Git, mirroring the other app namespaces.
+    kustomize.toolkit.fluxcd.io/prune: disabled

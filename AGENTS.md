@@ -125,6 +125,7 @@ the `atlas` Flux Kustomization reconciles):
 - `oidc-zot.yaml` - `Oidc` app for the **zot** container registry's **native** OIDC web-UI login (redirect `https://zot.rpcu.io/zot/auth/callback/oidc`), project `370001231734928333` ("administration"), **role assertion enabled** so the argus `groupsClaim` action surfaces the `groups` claim zot matches against its `admin` group ACL. Connection secret `zot-oidc` → **ns registry** (not media)
 - `oidc-sparkyfitness.yaml` - `Oidc` app for SparkyFitness's **native** OIDC login (redirect `https://fit.rpcu.io/api/auth/sso/callback/zitadel`; the path ends in the env provider slug), project `370001231784969038` ("public"), **role assertion enabled** so the `groups` claim carries `public-admin` (SparkyFitness admin). Connection secret `sparkyfitness-oidc` → **ns fitness**
 - `oidc-dawarich.yaml` - `Oidc` app for Dawarich's **native** OIDC login (omniauth `openid_connect`, discovery; redirect `https://dawarich.rpcu.io/users/auth/openid_connect/callback`), project `370001231784969038` ("public"), no role assertion (Dawarich has no group→admin mapping). Connection secret `dawarich-oidc` → **ns dawarich**
+- `oidc-airtrail.yaml` - `Oidc` app for AirTrail's **native** OIDC login (discovery; redirect `https://airtrail.rpcu.io/login`), project `370001231784969038` ("public"), no role assertion. Connection secret `airtrail-oidc` → **ns airtrail**
 
 > **Shared Zitadel ownership.** The Zitadel org `rpcu` (`369994019545117645`)
 > and its projects are OWNED by the argus openstack cluster overlay. Atlas
@@ -370,6 +371,38 @@ with `kustomize.toolkit.fluxcd.io/prune: disabled`):
     public hostname, so no `ALLOW_INTERNAL_NETWORK` is needed on TREK.
   - OIDC: `crossplane/oidc-dawarich.yaml`.
 
+**Flight log** (in namespace `airtrail`; declared in `airtrail/namespace.yaml`
+with `kustomize.toolkit.fluxcd.io/prune: disabled`):
+
+- `airtrail/` - **AirTrail** (upstream `github.com/johanohly/AirTrail`), personal flight
+  log; source of real flights for Dawarich/TREK. **Public** at `airtrail.rpcu.io`, no
+  oauth2-proxy (native OIDC; its API is called with per-user API keys).
+  - `deploy.yaml` - `airtrail` (image `johly/airtrail:v3.15.1`, port 3000, 1 replica,
+    Recreate, 50m/192Mi, limit 768Mi). Runs as uid/gid 1000 (`fsGroup` 1000) so the
+    entrypoint skips its root chown and `setpriv`. Migrations run at start; probes on
+    `/api/ping`. `ORIGIN=https://airtrail.rpcu.io`, `DB_URL` from `airtrail-db/dbUrl`,
+    PVC `airtrail-uploads` (1Gi) at `/app/uploads`. `ADDRESS_HEADER` unset: login rate
+    limits are keyed on the gateway address (shared bucket), fine for a handful of users.
+  - **OIDC** via `OAUTH_*` env (so read-only in Settings → OAuth): issuer
+    `https://rpcu-gabeck.eu1.zitadel.cloud`, `client_secret_basic`, scope
+    `openid profile email`, redirect `ORIGIN/login`, `OAUTH_AUTO_REGISTER=false`.
+  - **Owner bootstrap**: only the `/setup` form creates the instance OWNER (OIDC users
+    never become owner), and it stays open while the DB has no users. The HTTPRoute
+    redirects `/setup` and `/api/users/setup` to `/login`, so it is never public. The
+    owner `admin` was created once in-cluster against the pod's own port with the
+    password from Secret `airtrail-owner`; it logs in once with it and links its
+    Zitadel account under Settings → Security, then uses SSO. Further users: create
+    them as the owner (or set `OAUTH_AUTO_REGISTER=true`). Password reset:
+    `kubectl -n airtrail exec -it deploy/airtrail -- airtrail-admin reset-password`.
+  - `cnpg.yaml` - CNPG `Cluster` `airtrail-postgres` (1 instance, 2Gi, db/owner
+    `airtrail`, 50m/128Mi, limit 384Mi), stock operand image.
+  - `secrets.yaml` - ESO `Password` generator, `refreshInterval: "0"`: `airtrail-db`
+    (basic-auth `airtrail`/password + `dbUrl`) and `airtrail-owner` (owner password).
+  - `pushsecret.yaml` - backups to Vault `secrets-production/airtrail/{oidc,db,owner}`.
+  - `service.yaml` (3000), `httproute.yaml` - **Public**: `airtrail.rpcu.io` on
+    `https-external`, setup paths redirected (above).
+  - OIDC: `crossplane/oidc-airtrail.yaml`.
+
 ### infrastructure/ - Production-Specific Glue
 
 **cert-manager/** — NOT a cert-manager install (that comes from Sveltos).
@@ -470,6 +503,7 @@ KV-v2 mount `secrets-production`). Paths in use:
 - `secrets-production/ntfy/config` — ntfy `AUTH_USERS` (`khoa:<bcrypt $2a$>:admin`, the hash from `ntfy user hash`) and `AUTH_TOKENS` (`khoa:tk_<29 [a-z0-9]>:totoro`) (**populate out of band**). Only the admin: the mesh's members are invited from the admin's desktop, never added here
 - `secrets-production/dawarich/geocoding` — ChibiGeo `apiKey` for Dawarich reverse geocoding (**populate out of band**)
 - `secrets-production/dawarich/{config,db,oidc}` — **PushSecrets only** (backups of the in-cluster generated Dawarich secrets and its Zitadel client). Nothing to populate
+- `secrets-production/airtrail/{db,oidc,owner}` — **PushSecrets only** (backups of the in-cluster generated AirTrail DB and owner passwords and its Zitadel client). Nothing to populate
 - `secrets-production/sparkyfitness/{config,db,oidc}` — **PushSecrets only** (written BY the cluster, backups of the in-cluster generated SparkyFitness secrets and its Zitadel client). Nothing to populate
 - `secrets-production/zot/htpasswd` — zot CLI basic-auth `htpasswd` file (bcrypt lines, `htpasswd -bBn`; **populate out of band**)
 - `secrets-production/zot/s3` — Ceph S3 `access-key`/`secret-key` for the zot blob store (copy from the argus `rook-ceph` secret `rook-ceph-object-user-rpcu-rpcu`; **populate out of band**)
@@ -502,6 +536,7 @@ KV-v2 mount `secrets-production`). Paths in use:
 | dawarich          | 1.26.0                                    | `clusters/production/dawarich/deploy.yaml`                                                                |
 | postgis (CNPG)    | 17.12-3.7.0-standard-trixie (manual bump) | `clusters/production/dawarich/cnpg.yaml`                                                                  |
 | redis (dawarich)  | 8.12.2-alpine                             | `clusters/production/dawarich/redis.yaml`                                                                 |
+| airtrail          | v3.15.1                                   | `clusters/production/airtrail/deploy.yaml`                                                                |
 
 Crossplane / provider-zitadel / kgateway / cert-manager versions are pinned in
 **argus**, not here.
@@ -567,7 +602,7 @@ Reconciliation order (from `clusters/production/`):
 7. **crossplane** → Crossplane Helm install from the ARGUS repo
 8. **crossplane-zitadel** (dependsOn crossplane) → provider-zitadel package from the ARGUS repo
 9. **crossplane-resources** (dependsOn crossplane-zitadel, prune: false) → ProviderConfig + the Oidc apps
-10. **Apps** (applied directly by the `atlas` Kustomization, no per-app Flux Kustomizations): jellyfin, radarr, prowlarr, qbittorrent, sonarr, seerr, bazarr, jellystat, jellysweep, palworld, zot, ntfy, sparkyfitness, dawarich — each oauth2-proxy'd app's HelmRelease waits on its `<app>-oidc` connection secret (written by Crossplane) and the cookie-secret ExternalSecret; jellystat additionally waits on the CNPG `jellystat-postgres` cluster; jellysweep + zot + sparkyfitness use native OIDC; sparkyfitness also waits on the CNPG `sparkyfitness-postgres` cluster (no oauth2-proxy); zot's HelmRelease `dependsOn` its `zot-secret`/`zot-s3`/`zot-oidc-credentials` ExternalSecrets and stores blobs in the argus Ceph S3 store
+10. **Apps** (applied directly by the `atlas` Kustomization, no per-app Flux Kustomizations): jellyfin, radarr, prowlarr, qbittorrent, sonarr, seerr, bazarr, jellystat, jellysweep, palworld, zot, ntfy, sparkyfitness, dawarich, airtrail — each oauth2-proxy'd app's HelmRelease waits on its `<app>-oidc` connection secret (written by Crossplane) and the cookie-secret ExternalSecret; jellystat additionally waits on the CNPG `jellystat-postgres` cluster; jellysweep + zot + sparkyfitness use native OIDC; sparkyfitness also waits on the CNPG `sparkyfitness-postgres` cluster (no oauth2-proxy); zot's HelmRelease `dependsOn` its `zot-secret`/`zot-s3`/`zot-oidc-credentials` ExternalSecrets and stores blobs in the argus Ceph S3 store
 
 ---
 
@@ -671,7 +706,7 @@ Atlas is the **application layer** for RPCU's production cluster:
 
 ---
 
-**Last Updated**: 2026-12-20 (Dawarich: ChibiGeo reverse geocoding, key from Vault `secrets-production/dawarich/geocoding`. — Prior: Dawarich: gateway workaround for upstream #4150, API-key/QR page 422 on `Origin: null`. — Prior: Added **Dawarich** (ns `dawarich`, public `dawarich.rpcu.io`, native Zitadel OIDC on the public project, CNPG PostGIS, plain Redis, secrets generated in-cluster and backed up to Vault, `/setup` closed at DB bootstrap; TREK integration is per-user in the apps). — Prior: zot startup probe raised to ~5 min after the 2.1.24 rollout was killed twice during metadata parsing; zot pin refreshed to chart 0.1.137 / v2.1.24. — Prior: 2026-12-05 `upgrades-external` `HTTPListenerPolicy` → `ListenerPolicy` ahead of kgateway 2.5. — Prior: SparkyFitness server CPU request 300m and burst-tolerant probes (readiness on `/api/health`, 3–5 min thresholds). — Prior: SparkyFitness CPU requests raised (server 20m → 150m, Postgres 15m → 100m) and readiness tolerance to 60s after 502s under load. — Prior: SparkyFitness HTTPRoute timeouts 15s → 300s for mobile history imports. — Prior: Added **SparkyFitness** (ns `fitness`, public `fit.rpcu.io`, native Zitadel OIDC on the public project with `public-admin` as admin group, CNPG Postgres, secrets generated in-cluster and backed up to Vault). — Prior: November 2026 (ntfy keeps messages and the mesh's files a year: 10G per file, 50G total, 60Gi volume, 6h HTTPRoute timeouts. — Prior: ntfy keeps messages 3 months (`cache-duration: 2160h`), attachments still 72h. — Prior: ntfy: no ACL lines — members are invited through ntfy's admin API from nixbook-shell; Vault holds only the admin. — Prior: Added **ntfy** (ns `ntfy`, `ntfy.rpcu.io`, deny-all, users/tokens from Vault `secrets-production/ntfy/config`, ACL `mesh-*` in git) for nixbook-shell's mesh between desktops. — Prior: 2026-09-30 (`openchoreo.rpcu.io`: public route exposing only
+**Last Updated**: 2026-12-21 (Added **AirTrail** (ns `airtrail`, public `airtrail.rpcu.io`, native Zitadel OIDC on the public project without auto-registration, CNPG Postgres, secrets generated in-cluster and backed up to Vault, `/setup` redirected at the gateway and the owner created in-cluster). — Prior: 2026-12-20 Dawarich: ChibiGeo reverse geocoding, key from Vault `secrets-production/dawarich/geocoding`. — Prior: Dawarich: gateway workaround for upstream #4150, API-key/QR page 422 on `Origin: null`. — Prior: Added **Dawarich** (ns `dawarich`, public `dawarich.rpcu.io`, native Zitadel OIDC on the public project, CNPG PostGIS, plain Redis, secrets generated in-cluster and backed up to Vault, `/setup` closed at DB bootstrap; TREK integration is per-user in the apps). — Prior: zot startup probe raised to ~5 min after the 2.1.24 rollout was killed twice during metadata parsing; zot pin refreshed to chart 0.1.137 / v2.1.24. — Prior: 2026-12-05 `upgrades-external` `HTTPListenerPolicy` → `ListenerPolicy` ahead of kgateway 2.5. — Prior: SparkyFitness server CPU request 300m and burst-tolerant probes (readiness on `/api/health`, 3–5 min thresholds). — Prior: SparkyFitness CPU requests raised (server 20m → 150m, Postgres 15m → 100m) and readiness tolerance to 60s after 502s under load. — Prior: SparkyFitness HTTPRoute timeouts 15s → 300s for mobile history imports. — Prior: Added **SparkyFitness** (ns `fitness`, public `fit.rpcu.io`, native Zitadel OIDC on the public project with `public-admin` as admin group, CNPG Postgres, secrets generated in-cluster and backed up to Vault). — Prior: November 2026 (ntfy keeps messages and the mesh's files a year: 10G per file, 50G total, 60Gi volume, 6h HTTPRoute timeouts. — Prior: ntfy keeps messages 3 months (`cache-duration: 2160h`), attachments still 72h. — Prior: ntfy: no ACL lines — members are invited through ntfy's admin API from nixbook-shell; Vault holds only the admin. — Prior: Added **ntfy** (ns `ntfy`, `ntfy.rpcu.io`, deny-all, users/tokens from Vault `secrets-production/ntfy/config`, ACL `mesh-*` in git) for nixbook-shell's mesh between desktops. — Prior: 2026-09-30 (`openchoreo.rpcu.io`: public route exposing only
 OpenChoreo's `POST /api/v1alpha1/autobuild` GitHub webhook endpoint → platform
 cluster `gateway-default` `172.16.255.118:80`.) — Prior: 2026-09-28 (Third requests/limits pass from 72h Mimir
 p95/max across 26 files — media apps, oauth2-proxies 5m/16Mi, palworld

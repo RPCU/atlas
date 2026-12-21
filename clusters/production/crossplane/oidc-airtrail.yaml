@@ -1,0 +1,35 @@
+apiVersion: application.zitadel.didactiklabs.io/v1alpha1
+kind: Oidc
+metadata:
+  name: airtrail
+spec:
+  forProvider:
+    # AirTrail logs users in natively via OIDC (discovery on the issuer;
+    # redirect URI = ORIGIN + /login). Roles are managed in the app, so no
+    # role assertion is needed.
+    accessTokenRoleAssertion: false
+    accessTokenType: OIDC_TOKEN_TYPE_BEARER
+    additionalOrigins: []
+    appType: OIDC_APP_TYPE_WEB
+    authMethodType: OIDC_AUTH_METHOD_TYPE_BASIC
+    clockSkew: 0s
+    devMode: false
+    grantTypes:
+      - OIDC_GRANT_TYPE_AUTHORIZATION_CODE
+    idTokenRoleAssertion: false
+    # email/name/picture in the ID token too (AirTrail prefers UserInfo).
+    idTokenUserinfoAssertion: true
+    name: airtrail
+    orgId: "369994019545117645"
+    postLogoutRedirectUris:
+      - "*"
+    projectId: "370001231784969038" # public
+    redirectUris:
+      - https://airtrail.rpcu.io/login
+    responseTypes:
+      - OIDC_RESPONSE_TYPE_CODE
+    skipNativeAppSuccessPage: false
+    version: OIDC_VERSION_1_0
+  writeConnectionSecretToRef:
+    name: airtrail-oidc
+    namespace: airtrail

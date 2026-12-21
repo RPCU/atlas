@@ -1,0 +1,111 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: airtrail
+  labels:
+    app: airtrail
+spec:
+  # Single replica on an RWO volume: a surge pod on another node could never
+  # attach it.
+  strategy:
+    type: Recreate
+  replicas: 1
+  selector:
+    matchLabels:
+      app: airtrail
+  template:
+    metadata:
+      labels:
+        app: airtrail
+    spec:
+      # Run as the image's PUID:PGID directly: the entrypoint then skips its
+      # root-only chown of the uploads dir, and fsGroup makes the volume
+      # writable instead.
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        fsGroup: 1000
+      containers:
+        - name: airtrail
+          image: johly/airtrail:v3.15.1
+          resources:
+            requests:
+              memory: 192Mi
+              cpu: 50m
+            limits:
+              memory: 768Mi
+          ports:
+            - name: http
+              containerPort: 3000
+          env:
+            # The single public URL; the OIDC redirect URI is ORIGIN + /login.
+            - name: ORIGIN
+              value: "https://airtrail.rpcu.io"
+            - name: DB_URL
+              valueFrom:
+                secretKeyRef:
+                  name: airtrail-db
+                  key: dbUrl
+            - name: UPLOAD_LOCATION
+              value: /app/uploads
+            - name: BODY_SIZE_LIMIT
+              value: "20M"
+            # --- Zitadel OIDC (configured here, so read-only in Settings) ---
+            - name: OAUTH_ENABLED
+              value: "true"
+            - name: OAUTH_ISSUER_URL
+              value: "https://rpcu-gabeck.eu1.zitadel.cloud"
+            - name: OAUTH_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: airtrail-oidc
+                  key: attribute.client_id
+            - name: OAUTH_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: airtrail-oidc
+                  key: attribute.client_secret
+            - name: OAUTH_TOKEN_ENDPOINT_AUTH_METHOD
+              value: client_secret_basic
+            - name: OAUTH_SCOPE
+              value: "openid profile email"
+            # OIDC users can never become the owner (only /setup creates it),
+            # so the owner is created in-cluster and links its Zitadel login
+            # under Settings -> Security. No auto-registration: an SSO login
+            # before linking would otherwise create a second, plain account.
+            - name: OAUTH_AUTO_REGISTER
+              value: "false"
+            - name: OAUTH_BUTTON_TEXT
+              value: "Log in with Zitadel"
+            - name: OAUTH_SYNC_PICTURE
+              value: "true"
+          startupProbe:
+            # Migrations run before the server listens.
+            httpGet:
+              path: /api/ping
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /api/ping
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /api/ping
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 5
+          volumeMounts:
+            - name: uploads
+              mountPath: /app/uploads
+      volumes:
+        - name: uploads
+          persistentVolumeClaim:
+            claimName: airtrail-uploads
