@@ -98,6 +98,7 @@ def anchored_window(flight, pts, from, to, km, near)
   day = flight.flight_date.beginning_of_day.to_i..flight.flight_date.end_of_day.to_i
   dep = flight.departure_time&.to_i
   arr = flight.arrival_time&.to_i
+  dep, arr = PLAN[flight.id] if dep.nil? && arr.nil? && PLAN[flight.id]
   if dep.nil? && arr.nil?
     landed = pts.find { |pt| day.cover?(pt[1]) && near.(pt, to) }
     left = pts.reverse.find { |pt| day.cover?(pt[1]) && near.(pt, from) }
@@ -162,6 +163,58 @@ def flag_strays(window, path, label)
   end
 end
 
+CONNECT_S = 2 * 3600
+PLAN = {}
+
+def air_seconds(flight)
+  km = GeoDistance.meters([flight.from_lat.to_f, flight.from_lon.to_f], [flight.to_lat.to_f, flight.to_lon.to_f]) / 1000.0
+  (km / CRUISE_KMH * 3600).round + 1200
+end
+
+# Flights in date order, connections on the same day in chain order.
+def chained_flights(user)
+  user.flights.order(:flight_date, :departure_time, :id).group_by(&:flight_date).values.flat_map do |day|
+    ordered = []
+    rest = day.dup
+    until rest.empty?
+      nxt = rest.find { |f| ordered.last && f.from_code == ordered.last.to_code } ||
+            rest.find { |f| rest.none? { |g| g != f && g.to_code == f.from_code } } || rest.first
+      ordered << rest.delete(nxt)
+    end
+    ordered
+  end
+end
+
+# Untimed connecting flights (A->B->C within a day) are scheduled together:
+# back from the first real fix at the final destination (landing 30 min
+# before it, CONNECT_S between legs), else forward from the last real fix at
+# the start, else forward from midday UTC on the first flight's date.
+def plan_journeys(user, flights, import_id)
+  flights.slice_when { |a, b| a.to_code != b.from_code || (b.flight_date - a.flight_date) > 1 }.each do |j|
+    next if j.size < 2 || j.any? { |f| f.departure_time || f.arrival_time }
+
+    t0 = (j.first.flight_date - 1).beginning_of_day.to_i
+    t1 = (j.last.flight_date + 1).end_of_day.to_i
+    pts = user.points.where(timestamp: t0..t1).where(anomaly: [false, nil])
+              .where('import_id IS DISTINCT FROM ?', import_id).order(:timestamp)
+              .pluck(:timestamp, Arel.sql('ST_Y(lonlat::geometry)'), Arel.sql('ST_X(lonlat::geometry)'))
+    near = ->(pt, f, side) { GeoDistance.meters([f.send("#{side}_lat").to_f, f.send("#{side}_lon").to_f], [pt[1], pt[2]]) <= NEAR_M }
+    start = j.first.flight_date.beginning_of_day.to_i
+    land = pts.find { |pt| pt[0] >= start && near.(pt, j.last, :to) }
+    left = pts.reverse.find { |pt| pt[0] <= j.last.flight_date.end_of_day.to_i && near.(pt, j.first, :from) }
+    times = {}
+    if land
+      t = land[0] - 1800
+      j.reverse_each { |f| times[f.id] = [t - air_seconds(f), t]; t -= air_seconds(f) + CONNECT_S }
+    end
+    if times.empty? || (left && times[j.first.id][0] < left[0])
+      t = left ? left[0] + 1800 : start + 12 * 3600 - air_seconds(j.first) / 2
+      j.each { |f| times[f.id] = [t, t + air_seconds(f)]; t += air_seconds(f) + CONNECT_S }
+    end
+    PLAN.merge!(times)
+  end
+end
+
 User.joins(:flights).distinct.find_each do |user|
   import = user.imports.find_by(name: IMPORT_NAME)
   existing = import ? import.points.group(Arel.sql("raw_data->>'flight_id'")).maximum(Arel.sql("raw_data->>'flight_sig'")) : {}
@@ -178,7 +231,9 @@ User.joins(:flights).distinct.find_each do |user|
     drop.(fid) unless DRY
   end
 
-  user.flights.order(:flight_date).each do |flight|
+  flights = chained_flights(user)
+  plan_journeys(user, flights, import&.id)
+  flights.each do |flight|
     label = "user #{user.id}: #{flight.flight_date} #{flight.flight_number} #{flight.from_code}->#{flight.to_code}"
     window, = flight_window(user, flight, import&.id)
     unless window
