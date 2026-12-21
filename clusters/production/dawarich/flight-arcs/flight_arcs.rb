@@ -5,18 +5,23 @@
 # cronjob-flight-arcs.yaml with `bin/rails runner`; idempotent.
 #
 # For every flight synced from AirTrail (Flight model):
-# - finds the GPS gap: the last fix near the departure airport followed by a
-#   fix near the arrival airport, long enough to have flown;
-# - fills it with points along the flight's AirTrail track when it has one
-#   (track_coordinates), else along the great circle between the airports;
+# - finds the flight window: the last fix near the departure airport followed
+#   by a fix near the arrival airport, long enough to have flown;
+# - real data wins: only holes wider than HOLE_KM between real fixes inside
+#   that window are filled (a fully recorded flight gets nothing, and loses
+#   earlier synthetic points), along the flight's AirTrail track when it has
+#   one (track_coordinates), else the great circle;
 # - stores them in a per-user import "Flight arcs from AirTrail (synthetic)"
 #   (delete that import to remove every synthetic point), each point tagged
 #   with raw_data {synthetic, flight_id, flight_sig};
-# - regenerates a flight's points when the flight changes in AirTrail
-#   (flight_sig = updated_at), and drops points of flights that are gone;
+# - re-checks every flight each run: regenerates a flight's points when it
+#   changes in AirTrail or its holes change (flight_sig), drops points of
+#   flights that are gone or now recorded;
 # - rebuilds only the tracks around changed flights.
 #
 # DRY_RUN=1 prints the plan without writing.
+
+require 'digest'
 
 DRY = ENV['DRY_RUN'] == '1'
 IMPORT_NAME = 'Flight arcs from AirTrail (synthetic)'
@@ -57,8 +62,11 @@ def flight_path(flight)
   [great_circle(*from, *to, n), 'great circle']
 end
 
-# [gap_start, gap_end] unix seconds of the GPS gap the flight fills, or nil.
-def gps_gap(user, flight, import_id)
+# The flight window: [last fix near the departure airport, first fix near the
+# arrival airport after it], long enough to have flown. Returns
+# [window_points, km] with the real points inside the window (ends included),
+# or nil when the window is not in the data (yet).
+def flight_window(user, flight, import_id)
   from = [flight.from_lat.to_f, flight.from_lon.to_f]
   to = [flight.to_lat.to_f, flight.to_lon.to_f]
   km = GeoDistance.meters(from, to) / 1000.0
@@ -67,75 +75,117 @@ def gps_gap(user, flight, import_id)
   t1 = (flight.flight_date + 2).end_of_day.to_i
   pts = user.points.where(timestamp: t0..t1).where(anomaly: [false, nil])
             .where('import_id IS DISTINCT FROM ?', import_id).order(:timestamp)
-            .pluck(:timestamp, Arel.sql('ST_Y(lonlat::geometry)'), Arel.sql('ST_X(lonlat::geometry)'))
-  near_from = pts.select { |_, la, lo| GeoDistance.meters(from, [la, lo]) <= NEAR_M }
-  near_to = pts.select { |_, la, lo| GeoDistance.meters(to, [la, lo]) <= NEAR_M }
-  best = near_from.reverse.filter_map do |a|
-    b = near_to.find { |t, *| t > a[0] }
-    [a[0], b[0]] if b && (b[0] - a[0]) >= min_gap
-  end.min_by { |a, b| b - a }
-  best && [best, km]
+            .pluck(:id, :timestamp, Arel.sql('ST_Y(lonlat::geometry)'), Arel.sql('ST_X(lonlat::geometry)'))
+  near = ->(pt, ll) { GeoDistance.meters(ll, [pt[2], pt[3]]) <= NEAR_M }
+  best = pts.select { |pt| near.(pt, from) }.reverse.filter_map do |a|
+    b = pts.find { |pt| pt[1] > a[1] && near.(pt, to) }
+    [a, b] if b && (b[1] - a[1]) >= min_gap
+  end.min_by { |a, b| b[1] - a[1] }
+  return unless best
+
+  [pts.select { |pt| pt[1].between?(best[0][1], best[1][1]) }, km]
 end
 
-def place_in_gap(path, gap_start, gap_end, km)
-  dur = [gap_end - gap_start, (km / CRUISE_KMH * 3600).round + 1800].min
-  start = gap_start + ((gap_end - gap_start) - dur) / 2
-  dists = [0.0]
-  path.each_cons(2) { |a, b| dists << dists.last + GeoDistance.meters(a, b) }
-  total = dists.last.positive? ? dists.last : 1.0
-  path.each_with_index.map { |(la, lo), i| [la, lo, start + (dur * dists[i] / total).round] }
+def nearest_index(path, ll)
+  path.each_with_index.min_by { |pt, _| GeoDistance.meters(pt, ll) }.last
+end
+
+# Holes in the recorded flight wider than HOLE_KM, each filled along the
+# flight path (AirTrail track or great circle) between its two real fixes:
+# [[lat, lon, ts], ...] per hole. A fully recorded flight has no holes.
+HOLE_KM = 100
+
+def fill_holes(window, path)
+  window.each_cons(2).filter_map do |p, q|
+    pl = [p[2], p[3]]
+    ql = [q[2], q[3]]
+    hole_km = GeoDistance.meters(pl, ql) / 1000.0
+    next if hole_km < HOLE_KM
+
+    i = nearest_index(path, pl)
+    j = nearest_index(path, ql)
+    middle = i < j ? path[(i + 1)...j] : []
+    if middle.empty?
+      n = [(hole_km / STEP_KM).ceil, 2].max
+      middle = great_circle(*pl, *ql, n)[1...-1]
+    end
+    line = [pl, *middle, ql]
+    # time in the air for this hole, centred in it (an airport-to-airport hole
+    # also holds boarding and taxiing at both ends)
+    dur = [q[1] - p[1], (hole_km / CRUISE_KMH * 3600).round + 1800].min
+    start = p[1] + ((q[1] - p[1]) - dur) / 2
+    dists = [0.0]
+    line.each_cons(2) { |x, y| dists << dists.last + GeoDistance.meters(x, y) }
+    total = dists.last.positive? ? dists.last : 1.0
+    # the real fixes at both ends stay; only the points between are synthetic
+    line.each_with_index.map { |(la, lo), k| [la, lo, start + (dur * dists[k] / total).round] }[1...-1]
+  end.reject(&:empty?)
+end
+
+# Fixes inside the window far off the flight path (stale or spliced readings)
+# would zigzag the route: flag them as anomalies, as Dawarich's own filter does.
+def flag_strays(window, path, label)
+  window[1...-1].to_a.filter_map do |pt|
+    off = path.map { |ll| GeoDistance.meters(ll, [pt[2], pt[3]]) }.min
+    next if off < STRAY_M
+
+    puts "#{label}: stray fix #{pt[0]} #{(off / 1000).round} km off the route#{DRY ? '' : ', flagged as anomaly'}"
+    Point.where(id: pt[0]).update_all(anomaly: true) unless DRY
+    pt[0]
+  end
 end
 
 User.joins(:flights).distinct.find_each do |user|
   import = user.imports.find_by(name: IMPORT_NAME)
   existing = import ? import.points.group(Arel.sql("raw_data->>'flight_id'")).maximum(Arel.sql("raw_data->>'flight_sig'")) : {}
   changed = []
-
-  # flights deleted in AirTrail
-  gone = existing.keys.compact - user.flights.pluck(:id).map(&:to_s)
-  gone.each do |fid|
-    puts "user #{user.id}: flight #{fid} gone, removing its points"
-    next if DRY
-
-    pts = import.points.where("raw_data->>'flight_id' = ?", fid)
+  drop = lambda do |fid|
+    pts = import.points.where("raw_data->>'flight_id' = ?", fid.to_s)
     changed << pts.pluck(Arel.sql('MIN(timestamp)'), Arel.sql('MAX(timestamp)')).first
     pts.delete_all
   end
 
-  user.flights.order(:flight_date).each do |flight|
-    sig = flight.updated_at.to_i.to_s
-    label = "user #{user.id}: #{flight.flight_date} #{flight.flight_number} #{flight.from_code}->#{flight.to_code}"
-    next if existing[flight.id.to_s] == sig
+  # flights deleted in AirTrail
+  (existing.keys.compact - user.flights.pluck(:id).map(&:to_s)).each do |fid|
+    puts "user #{user.id}: flight #{fid} gone, removing its points"
+    drop.(fid) unless DRY
+  end
 
-    gap, km = gps_gap(user, flight, import&.id)
-    unless gap
-      puts "#{label}: no GPS gap found yet, skipped"
+  user.flights.order(:flight_date).each do |flight|
+    label = "user #{user.id}: #{flight.flight_date} #{flight.flight_number} #{flight.from_code}->#{flight.to_code}"
+    window, = flight_window(user, flight, import&.id)
+    unless window
+      puts "#{label}: not in the GPS data yet, skipped" unless existing.key?(flight.id.to_s)
       next
     end
     path, kind = flight_path(flight)
-    rows = place_in_gap(path, *gap, km)
-    puts "#{label}: #{rows.size} points along the #{kind}#{existing.key?(flight.id.to_s) ? ' (flight changed, regenerating)' : ''}"
+    strays = flag_strays(window, path, label)
+    window = window.reject { |pt| strays.include?(pt[0]) }
+    holes = fill_holes(window, path)
+    # signature: the flight as synced from AirTrail plus the real fixes bounding each hole
+    sig = Digest::SHA1.hexdigest([flight.updated_at.to_i, holes.map { |h| [h.first[2], h.last[2]] }].to_json)[0, 16]
+    had = existing.key?(flight.id.to_s)
+    if holes.empty?
+      next unless had
+
+      puts "#{label}: now recorded in the GPS data, removing its synthetic points"
+      drop.(flight.id) unless DRY
+      next
+    end
+    next if existing[flight.id.to_s] == sig
+
+    rows = holes.flatten(1)
+    puts "#{label}: #{rows.size} points in #{holes.size} hole(s) along the #{kind}#{had ? ' (changed, regenerating)' : ''}"
     next if DRY
 
     import ||= user.imports.create!(name: IMPORT_NAME, skip_background_processing: true, status: :completed)
-    old = import.points.where("raw_data->>'flight_id' = ?", flight.id.to_s)
-    changed << old.pluck(Arel.sql('MIN(timestamp)'), Arel.sql('MAX(timestamp)')).first if old.exists?
-    old.delete_all
+    drop.(flight.id) if had
     now = Time.current
     Point.insert_all(rows.map do |la, lo, ts|
       { user_id: user.id, import_id: import.id, lonlat: "POINT(#{lo.round(6)} #{la.round(6)})", timestamp: ts,
         raw_data: { 'synthetic' => 'airtrail_flight', 'flight_id' => flight.id.to_s, 'flight_sig' => sig },
         reverse_geocoded_at: now, created_at: now, updated_at: now }
     end)
-    # stray fixes far off the flight path inside the flight window would zigzag the route
-    user.points.where(timestamp: (rows.first[2] - 1800)..(rows.last[2] + 1800)).where.not(import_id: import.id)
-        .where(anomaly: [false, nil]).find_each do |pt|
-      off = rows.map { |la, lo, _| GeoDistance.meters([la, lo], [pt.lat, pt.lon]) }.min
-      next if off < STRAY_M
-
-      pt.update_columns(anomaly: true)
-      puts "  flagged stray fix #{pt.id} (#{(off / 1000).round} km off the route)"
-    end
     changed << [rows.first[2], rows.last[2]]
   end
 
