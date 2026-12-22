@@ -35,7 +35,7 @@ theme:
       contrast-multiplier: 1.15
 
 pages:
-  - name: Home
+  - name: RPCU
     width: slim
     center-vertically: true
     columns:
