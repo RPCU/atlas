@@ -20,7 +20,7 @@ spec:
         - name: jellysweep
           # RPCU fork (github.com/RPCU/jellysweep, adds deletion requests);
           # bumped by hand, Renovate ignores it.
-          image: zot.rpcu.io/public/jellysweep:v0.16.2-rpcu.de14b54e
+          image: zot.rpcu.io/public/jellysweep:v0.16.2-rpcu.be5853b4
           args:
             - serve
           resources:
