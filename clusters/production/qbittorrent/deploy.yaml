@@ -31,13 +31,15 @@ spec:
             privileged: true
           resources:
             # 72h Mimir (2026-09-28): mem p95 138Mi / max 151Mi, CPU p95 8m
-            # (max 69m). Limit keeps ~7x max for libtorrent's disk cache when
-            # a large batch downloads.
+            # (max 69m). 2026-12-22: OOMKilled in a loop at 1Gi during a
+            # download batch (libtorrent 2 mmap I/O counts mapped files
+            # against the cgroup). Disk I/O switched to POSIX in
+            # qBittorrent.conf and the limit raised for headroom.
             requests:
               memory: 144Mi
               cpu: 10m
             limits:
-              memory: 1Gi
+              memory: 2Gi
           ports:
             - name: qbittorrent
               containerPort: 8080
