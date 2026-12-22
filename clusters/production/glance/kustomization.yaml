@@ -10,3 +10,8 @@ configMapGenerator:
   - name: glance-config
     files:
       - glance.yml
+  - name: glance-assets
+    files:
+      - assets/logo.png
+      - assets/favicon.png
+      - assets/app-icon.png
