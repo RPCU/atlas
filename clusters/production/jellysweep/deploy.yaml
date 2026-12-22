@@ -94,10 +94,55 @@ spec:
               readOnly: true
             - name: data
               mountPath: /app/data
+        # Read-only JSON feed of upcoming deletions for the Glance dashboard
+        # (home.rpcu.io). Reads a copy of the SQLite DB; never writes the PVC.
+        - name: feed
+          image: python:3.13-alpine
+          command: ["python3", "-I", "/feed/deletions_feed.py"]
+          env:
+            - name: JELLYSWEEP_DB
+              value: /data/jellysweep.db
+          ports:
+            - name: feed
+              containerPort: 8099
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: feed
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 2m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: feed
+              mountPath: /feed
+              readOnly: true
+            - name: data
+              mountPath: /data
+              readOnly: true
+            - name: feed-tmp
+              mountPath: /tmp
       volumes:
         - name: config
           configMap:
             name: jellysweep-config
+        - name: feed
+          configMap:
+            name: jellysweep-feed
+        - name: feed-tmp
+          emptyDir:
+            sizeLimit: 64Mi
         - name: data
           persistentVolumeClaim:
             claimName: jellysweep-data

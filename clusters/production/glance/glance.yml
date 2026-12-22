@@ -177,6 +177,34 @@ pages:
                 url: https://rpcu-gabeck.eu1.zitadel.cloud/ui/console
                 icon: di:zitadel
 
+          # Jellysweep deletions: read-only feed sidecar of jellysweep
+          # (clusters/production/jellysweep/feed/), protected items left out.
+          - type: custom-api
+            title: Leaving soon
+            title-url: https://jellysweep.rpcu.io
+            cache: 15m
+            url: http://jellysweep.media:8099/deletions
+            template: |
+              {{ $items := .JSON.Array "items" }}
+              {{ if eq (len $items) 0 }}
+                <p class="color-subdue">Nothing is scheduled for deletion.</p>
+              {{ else }}
+                <ul class="list list-gap-10 collapsible-container" data-collapse-after="6">
+                {{ range $items }}
+                  {{ $d := .Int "days_left" }}
+                  <li class="flex justify-between items-center gap-10">
+                    <div class="min-width-0">
+                      <a class="size-h4 color-highlight block text-truncate" href="https://jellysweep.rpcu.io" target="_blank" rel="noreferrer">{{ .String "title" }}{{ if .Int "year" }} <span class="color-subdue">({{ .Int "year" }})</span>{{ end }}</a>
+                      <div class="size-h6 color-subdue">{{ .String "library" }} · {{ .String "delete_at" }}</div>
+                    </div>
+                    <span class="size-h5 shrink-0 {{ if le $d 7 }}color-negative{{ else if le $d 30 }}color-highlight{{ else }}color-subdue{{ end }}">
+                      {{ if eq $d 0 }}today{{ else if eq $d 1 }}in 1 day{{ else }}in {{ $d }} days{{ end }}
+                    </span>
+                  </li>
+                {{ end }}
+                </ul>
+              {{ end }}
+
   # Admin / internal services: only reachable over NetBird. Add new internal UIs
   # here, with css-class rpcu-internal (VPN badge + dimming when unreachable).
   - name: Internal
