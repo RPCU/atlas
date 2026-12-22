@@ -11,6 +11,17 @@ pages:
     columns:
       - size: small
         widgets:
+          - type: clock
+            hour-format: 24h
+            timezones:
+              - timezone: Europe/Paris
+                label: Paris
+              - timezone: Asia/Tokyo
+                label: Tokyo
+              - timezone: Asia/Ho_Chi_Minh
+                label: Hanoi
+              - timezone: America/New_York
+                label: New York
           - type: group
             widgets:
               - type: weather
