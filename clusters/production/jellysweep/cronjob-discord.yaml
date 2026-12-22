@@ -1,0 +1,57 @@
+# Weekly Discord digest of upcoming deletions (Monday 10:00 Paris), from the
+# read-only deletions feed sidecar. Webhook: Vault secrets-production/jellysweep/discord
+# (property webhookUrl, populate out of band). Run now:
+#   kubectl -n media create job --from=cronjob/jellysweep-discord jellysweep-discord-manual
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: jellysweep-discord
+spec:
+  schedule: "0 10 * * 1"
+  timeZone: Europe/Paris
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      ttlSecondsAfterFinished: 86400
+      template:
+        spec:
+          restartPolicy: OnFailure
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+          containers:
+            - name: digest
+              image: python:3.13-alpine
+              command: ["python3", "-I", "/feed/discord_digest.py"]
+              env:
+                - name: FEED_URL
+                  value: http://jellysweep.media:8099/deletions
+                - name: DISCORD_WEBHOOK_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: jellysweep-discord
+                      key: webhookUrl
+                      optional: true
+              resources:
+                requests:
+                  cpu: 5m
+                  memory: 16Mi
+                limits:
+                  memory: 64Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: feed
+                  mountPath: /feed
+                  readOnly: true
+          volumes:
+            - name: feed
+              configMap:
+                name: jellysweep-feed
