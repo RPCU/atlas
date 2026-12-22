@@ -458,7 +458,10 @@ with `kustomize.toolkit.fluxcd.io/prune: disabled`):
     `rpcu-violet` presets in the theme picker. An `html` widget shows the logo above the
     clock. `assets/` holds 48/96/192 px resizes of aletheia `public/logo.png` (the
     original is 1.2 MB), served at `/assets/` from ConfigMap `glance-assets`
-    (`configMapGenerator`, mounted at `/app/assets`, `server.assets-path`).
+    (`configMapGenerator`, mounted at `/app/assets`, `server.assets-path`). They are
+    committed as **`*.img`** with `.png` keys: Flux source-controller excludes `*.png`
+    (and other images/archives) from the artifact by default, and a missing file
+    fails the whole `atlas` build.
   - `deploy.yaml`, `service.yaml` (80 → 8080), `httproute.yaml` (`https-external`,
     `sectionName: https`).
   - **Every new public app URL (an HTTPRoute on `https-external`) MUST be added to
