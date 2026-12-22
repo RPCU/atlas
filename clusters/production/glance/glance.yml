@@ -162,3 +162,53 @@ pages:
                 </li>
               {{ end }}
               </ul>
+          # Internal services: only reachable over NetBird. Add new internal UIs here.
+          - type: monitor
+            title: Internal · Infrastructure
+            cache: 1m
+            sites:
+              - title: OpenStack (Horizon)
+                url: https://os.rpcu.vpn
+                icon: di:openstack
+              - title: Ceph
+                url: https://ceph.rpcu.vpn
+                icon: di:ceph
+              - title: Grafana
+                url: https://grafana.mgmt.rpcu.lan
+                icon: di:grafana
+              - title: Vault
+                url: https://vault.mgmt.rpcu.lan
+                icon: di:hashicorp-vault
+              - title: OpenChoreo console
+                url: https://console.platform.rpcu.lan
+                icon: di:backstage
+              - title: ThunderID
+                url: https://thunderid.platform.rpcu.lan
+                icon: mdi:shield-account
+                alt-status-codes: [401]
+              - title: Chihiro (mgmt)
+                url: https://chihiro.mgmt.rpcu.lan
+                icon: mdi:application
+                alt-status-codes: [401]
+          - type: monitor
+            title: Internal · Media admin
+            cache: 1m
+            sites:
+              - title: Radarr
+                url: https://radarr.production.rpcu.lan
+                icon: di:radarr
+              - title: Sonarr
+                url: https://sonarr.production.rpcu.lan
+                icon: di:sonarr
+              - title: Prowlarr
+                url: https://prowlarr.production.rpcu.lan
+                icon: di:prowlarr
+              - title: Bazarr
+                url: https://bazarr.production.rpcu.lan
+                icon: di:bazarr
+              - title: qBittorrent
+                url: https://qbittorrent.production.rpcu.lan
+                icon: di:qbittorrent
+              - title: Jellystat
+                url: https://jellystat.production.rpcu.lan
+                icon: di:jellystat
