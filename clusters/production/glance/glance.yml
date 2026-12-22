@@ -9,6 +9,22 @@ pages:
     hide-desktop-navigation: true
     center-vertically: true
     columns:
+      - size: small
+        widgets:
+          - type: group
+            widgets:
+              - type: weather
+                title: Paris
+                location: Paris, France
+                hour-format: 24h
+              - type: weather
+                title: Tokyo
+                location: Tokyo, Japan
+                hour-format: 24h
+              - type: weather
+                title: Hanoi
+                location: Hanoi, Vietnam
+                hour-format: 24h
       - size: full
         widgets:
           - type: monitor
