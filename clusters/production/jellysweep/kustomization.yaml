@@ -9,3 +9,8 @@ resources:
   - httproute.yaml
   - pvc.yaml
   - pushsecret-oidc.yaml
+configMapGenerator:
+  # Read-only deletions feed sidecar for the Glance dashboard (feed/deletions_feed.py)
+  - name: jellysweep-feed
+    files:
+      - feed/deletions_feed.py
