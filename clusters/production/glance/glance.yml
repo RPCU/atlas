@@ -14,6 +14,40 @@ branding:
   custom-footer: |
     <p>RPCU · <a class="color-primary" href="https://docs.rpcu.io">docs.rpcu.io</a></p>
 
+# VPN indicator: widget HTML is inserted with innerHTML (scripts there never run),
+# so the probe lives in the document head and fills #vpn-status once it appears.
+# The browser itself fetches internal UIs (no-cors): any answer = on the RPCU
+# network with a trusted RPCU CA; DNS/TLS/timeout errors = not connected.
+document:
+  head: |
+    <script>
+    (function () {
+      var targets = ["https://os.rpcu.vpn/", "https://grafana.mgmt.rpcu.lan/"];
+      function probe(url) {
+        var c = new AbortController();
+        var t = setTimeout(function () { c.abort(); }, 4000);
+        return fetch(url, { mode: "no-cors", cache: "no-store", signal: c.signal })
+          .finally(function () { clearTimeout(t); });
+      }
+      function show(el, ok) {
+        el.innerHTML = ok
+          ? '<span class="color-positive">●</span> <span class="color-highlight">Connected to the RPCU network</span> · internal links work'
+          : '<span class="color-negative">●</span> <span class="color-highlight">Internal network unreachable</span> · connect NetBird (the RPCU CA must be trusted)';
+      }
+      function run() {
+        var el = document.getElementById("vpn-status");
+        if (!el || el.dataset.probed) return;
+        el.dataset.probed = "1";
+        Promise.any(targets.map(probe)).then(function () { show(el, true); }, function () { show(el, false); });
+      }
+      new MutationObserver(run).observe(document.documentElement, { childList: true, subtree: true });
+      setInterval(function () {
+        var el = document.getElementById("vpn-status");
+        if (el) { delete el.dataset.probed; run(); }
+      }, 60000);
+    })();
+    </script>
+
 # Colours from the RPCU logo: deep navy, sky blue, violet ring.
 theme:
   background-color: 222 44 11
@@ -163,6 +197,12 @@ pages:
               {{ end }}
               </ul>
           # Internal services: only reachable over NetBird. Add new internal UIs here.
+          - type: html
+            hide-header: true
+            source: |
+              <div id="vpn-status" class="size-h5" style="text-align:center">
+                <span class="color-subdue">●</span> Checking the VPN…
+              </div>
           - type: monitor
             title: Internal · Infrastructure
             cache: 1m
