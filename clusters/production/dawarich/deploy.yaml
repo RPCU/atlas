@@ -22,7 +22,7 @@ spec:
       terminationGracePeriodSeconds: 60
       containers:
         - name: dawarich
-          image: freikin/dawarich:1.26.0
+          image: freikin/dawarich:1.26.1
           # The entrypoint waits for Postgres, runs schema + data migrations
           # and seeds (countries, time zones, regions) before starting Puma.
           command: ["web-entrypoint.sh"]
