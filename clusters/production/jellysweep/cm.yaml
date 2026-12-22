@@ -41,7 +41,7 @@ data:
     libraries:
       "Movies":
         enabled: true
-        cleanup_delay: 60
+        cleanup_delay: 45
         protection_period: 90
         filter:
           content_age_threshold: 120
@@ -53,7 +53,7 @@ data:
             - "favorites"
       "Shows":
         enabled: true
-        cleanup_delay: 60
+        cleanup_delay: 45
         protection_period: 90
         filter:
           content_age_threshold: 120
@@ -65,7 +65,7 @@ data:
             - "keep"
       "Animes":
         enabled: true
-        cleanup_delay: 60
+        cleanup_delay: 45
         protection_period: 90
         filter:
           content_age_threshold: 120

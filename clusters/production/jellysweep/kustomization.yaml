@@ -9,8 +9,10 @@ resources:
   - httproute.yaml
   - pvc.yaml
   - pushsecret-oidc.yaml
+  - cronjob-discord.yaml
 configMapGenerator:
-  # Read-only deletions feed sidecar for the Glance dashboard (feed/deletions_feed.py)
+  # Deletions feed sidecar (Glance) + weekly Discord digest script
   - name: jellysweep-feed
     files:
       - feed/deletions_feed.py
+      - feed/discord_digest.py
