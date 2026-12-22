@@ -56,6 +56,10 @@ pages:
                 url: https://chihiro.rpcu.io
                 icon: mdi:application
                 alt-status-codes: [401]
+              # Not ours: Zitadel Cloud tenant (SSO for every app)
+              - title: Zitadel
+                url: https://rpcu-gabeck.eu1.zitadel.cloud/ui/console
+                icon: di:zitadel
           - type: custom-api
             title: Hypervisors
             cache: 1m
