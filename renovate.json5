@@ -162,6 +162,14 @@
       pinDigests: true,
     },
 
+    // Our jellysweep fork (github.com/RPCU/jellysweep): tags are
+    // <upstream tag>-rpcu.<sha>, bumped by hand after rebasing on upstream.
+    {
+      matchDatasources: ["docker"],
+      matchPackageNames: ["zot.rpcu.io/public/jellysweep"],
+      enabled: false,
+    },
+
     // Pin all remaining container image digests so an updated tag is
     // reproducible.
     {
