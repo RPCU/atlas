@@ -31,11 +31,12 @@ spec:
     replicaCount: 1
     # zot >= 2.1.24 parses repo metadata (and rebuilds the dedupe index) before
     # /startupz turns green; the chart default (3 x 10s) killed it twice on the
-    # 2.1.24 rollout. Allow up to ~5 min.
+    # 2.1.24 rollout, and ~5 min still killed the first start of the chart
+    # 0.2.2 rollout (2026-12-22; the retry was ready in 10s). Allow ~10 min.
     startupProbe:
       initialDelaySeconds: 5
       periodSeconds: 10
-      failureThreshold: 30
+      failureThreshold: 60
     strategy:
       type: Recreate
     service:
