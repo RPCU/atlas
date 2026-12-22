@@ -24,6 +24,22 @@ spec:
             # Trust the internal RPCU CA (mimir.mgmt.rpcu.lan) on top of the system roots.
             - name: SSL_CERT_DIR
               value: /etc/ssl/certs:/etc/rpcu-ca
+            # API keys for the "Downloading" widget (secrets.yaml, from Vault).
+            - name: SEERR_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: glance-media
+                  key: seerr-api-key
+            - name: RADARR_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: glance-media
+                  key: radarr-api-key
+            - name: SONARR_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: glance-media
+                  key: sonarr-api-key
           ports:
             - name: http
               containerPort: 8080

@@ -205,6 +205,107 @@ pages:
                 </ul>
               {{ end }}
 
+          # Requests downloading right now: live Sonarr/Radarr queues (only items whose
+          # download client state is "downloading": no queued, paused, stalled or
+          # import-pending ones), one line per download (season packs grouped), and
+          # the requester looked up in Seerr per title. Keys: secrets.yaml (Vault).
+          - type: custom-api
+            title: Downloading
+            title-url: https://seerr.rpcu.io
+            cache: 1m
+            url: http://sonarr.media:8989/api/v3/queue
+            headers:
+              X-Api-Key: ${SONARR_API_KEY}
+            parameters:
+              pageSize: "200"
+              includeSeries: "true"
+              includeEpisode: "true"
+            subrequests:
+              radarr:
+                url: http://radarr.media:7878/api/v3/queue
+                headers:
+                  X-Api-Key: ${RADARR_API_KEY}
+                parameters:
+                  pageSize: "200"
+                  includeMovie: "true"
+            template: |
+              {{ $tv := .JSON.Array "records" }}
+              {{ $movies := (.Subrequest "radarr").JSON.Array "records" }}
+              {{ $n := 0 }}
+              {{ range $movies }}{{ if and (eq (.String "status") "downloading") (eq (.String "trackedDownloadState") "downloading") }}{{ $n = add $n 1 }}{{ end }}{{ end }}
+              {{ range unique "downloadId" $tv }}{{ if and (eq (.String "status") "downloading") (eq (.String "trackedDownloadState") "downloading") }}{{ $n = add $n 1 }}{{ end }}{{ end }}
+              {{ if eq $n 0 }}
+                <p class="color-subdue">Nothing is downloading right now.</p>
+              {{ else }}
+                <ul class="list list-gap-10 collapsible-container" data-collapse-after="6">
+                {{ range sortByString "estimatedCompletionTime" "asc" $movies }}
+                {{ if and (eq (.String "status") "downloading") (eq (.String "trackedDownloadState") "downloading") }}
+                  {{ $tmdb := .Int "movie.tmdbId" }}
+                  {{ $by := "" }}
+                  {{ if gt $tmdb 0 }}
+                    {{ $r := newRequest (printf "http://seerr.media:5055/api/v1/movie/%d" $tmdb) | withHeader "X-Api-Key" "${SEERR_API_KEY}" | getResponse }}
+                    {{ if eq $r.Response.StatusCode 200 }}
+                      {{ range $r.JSON.Array "mediaInfo.requests" }}{{ $rb := .String "requestedBy.displayName" }}{{ if and (eq $by "") (not (findMatch "@" $rb)) }}{{ $by = $rb }}{{ end }}{{ end }}
+                    {{ end }}
+                  {{ end }}
+                  {{ $size := .Float "size" }}{{ $pct := 0 }}
+                  {{ if gt $size 0.0 }}{{ $pct = toInt (mul 100 (div (sub $size (.Float "sizeleft")) $size)) }}{{ end }}
+                  {{ $tl := .String "timeleft" }}{{ $d := findSubmatch `^(\d+)\.` $tl }}{{ $h := trimPrefix "0" (findSubmatch `(\d+):\d+:\d+$` $tl) }}{{ $m := trimPrefix "0" (findSubmatch `:(\d+):\d+$` $tl) }}
+                  <li>
+                    <div class="flex justify-between items-center gap-10">
+                      <div class="min-width-0">
+                        <a class="size-h4 color-highlight block text-truncate" href="https://seerr.rpcu.io/movie/{{ $tmdb }}" target="_blank" rel="noreferrer">{{ .String "movie.title" }}{{ if .Int "movie.year" }} <span class="color-subdue">({{ .Int "movie.year" }})</span>{{ end }}</a>
+                        <div class="size-h6 color-subdue text-truncate">Movie{{ if $by }} · by {{ $by }}{{ end }}</div>
+                      </div>
+                      <div class="shrink-0 text-right">
+                        <div class="size-h5 color-highlight">{{ $pct }}%</div>
+                        <div class="size-h6 color-subdue">{{ if eq $tl "" }}no ETA{{ else if $d }}{{ $d }}d {{ $h }}h{{ else if ne $h "0" }}{{ $h }}h {{ $m }}m{{ else if ne $m "0" }}{{ $m }} min{{ else }}&lt; 1 min{{ end }}</div>
+                      </div>
+                    </div>
+                    <div style="height:4px; margin-top:6px; border-radius:2px; overflow:hidden; background:var(--color-separator)"><div style="height:100%; width:{{ $pct }}%; background:var(--color-primary)"></div></div>
+                  </li>
+                {{ end }}
+                {{ end }}
+                {{ range sortByString "estimatedCompletionTime" "asc" (unique "downloadId" $tv) }}
+                {{ if and (eq (.String "status") "downloading") (eq (.String "trackedDownloadState") "downloading") }}
+                  {{ $id := .String "downloadId" }}{{ $eps := 0 }}
+                  {{ range $tv }}{{ if eq (.String "downloadId") $id }}{{ $eps = add $eps 1 }}{{ end }}{{ end }}
+                  {{ $season := .Int "seasonNumber" }}
+                  {{ $tmdb := .Int "series.tmdbId" }}
+                  {{ $by := "" }}
+                  {{ if gt $tmdb 0 }}
+                    {{ $r := newRequest (printf "http://seerr.media:5055/api/v1/tv/%d" $tmdb) | withHeader "X-Api-Key" "${SEERR_API_KEY}" | getResponse }}
+                    {{ if eq $r.Response.StatusCode 200 }}
+                      {{ range $r.JSON.Array "mediaInfo.requests" }}
+                        {{ $rb := .String "requestedBy.displayName" }}
+                        {{ if not (findMatch "@" $rb) }}
+                          {{ if eq $by "" }}{{ $by = $rb }}{{ end }}
+                          {{ range .Array "seasons" }}{{ if eq (.Int "seasonNumber") $season }}{{ $by = $rb }}{{ end }}{{ end }}
+                        {{ end }}
+                      {{ end }}
+                    {{ end }}
+                  {{ end }}
+                  {{ $size := .Float "size" }}{{ $pct := 0 }}
+                  {{ if gt $size 0.0 }}{{ $pct = toInt (mul 100 (div (sub $size (.Float "sizeleft")) $size)) }}{{ end }}
+                  {{ $tl := .String "timeleft" }}{{ $d := findSubmatch `^(\d+)\.` $tl }}{{ $h := trimPrefix "0" (findSubmatch `(\d+):\d+:\d+$` $tl) }}{{ $m := trimPrefix "0" (findSubmatch `:(\d+):\d+$` $tl) }}
+                  <li>
+                    <div class="flex justify-between items-center gap-10">
+                      <div class="min-width-0">
+                        <a class="size-h4 color-highlight block text-truncate" href="https://seerr.rpcu.io/tv/{{ $tmdb }}" target="_blank" rel="noreferrer">{{ .String "series.title" }}{{ if .Int "series.year" }} <span class="color-subdue">({{ .Int "series.year" }})</span>{{ end }}</a>
+                        <div class="size-h6 color-subdue text-truncate">Series · {{ if gt $eps 1 }}Season {{ $season }} ({{ $eps }} episodes){{ else }}{{ printf "S%02dE%02d" $season (.Int "episode.episodeNumber") }}{{ end }}{{ if $by }} · by {{ $by }}{{ end }}</div>
+                      </div>
+                      <div class="shrink-0 text-right">
+                        <div class="size-h5 color-highlight">{{ $pct }}%</div>
+                        <div class="size-h6 color-subdue">{{ if eq $tl "" }}no ETA{{ else if $d }}{{ $d }}d {{ $h }}h{{ else if ne $h "0" }}{{ $h }}h {{ $m }}m{{ else if ne $m "0" }}{{ $m }} min{{ else }}&lt; 1 min{{ end }}</div>
+                      </div>
+                    </div>
+                    <div style="height:4px; margin-top:6px; border-radius:2px; overflow:hidden; background:var(--color-separator)"><div style="height:100%; width:{{ $pct }}%; background:var(--color-primary)"></div></div>
+                  </li>
+                {{ end }}
+                {{ end }}
+                </ul>
+              {{ end }}
+
   # Admin / internal services: only reachable over NetBird. Add new internal UIs
   # here, with css-class rpcu-internal (VPN badge + dimming when unreachable).
   - name: Internal

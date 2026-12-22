@@ -6,6 +6,7 @@ resources:
   - deploy.yaml
   - service.yaml
   - httproute.yaml
+  - secrets.yaml
 configMapGenerator:
   - name: glance-config
     files:
