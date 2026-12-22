@@ -22,8 +22,8 @@ pages:
                 location: Tokyo, Japan
                 hour-format: 24h
               - type: weather
-                title: Hanoi
-                location: Hanoi, Vietnam
+                title: Bordeaux
+                location: Bordeaux, France
                 hour-format: 24h
       - size: full
         widgets:
