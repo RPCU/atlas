@@ -8,7 +8,7 @@ spec:
       namespace: kgateway-system
       sectionName: https
   hostnames:
-    - "apps.rpcu.io"
+    - "home.rpcu.io"
   rules:
     - backendRefs:
         - name: glance
