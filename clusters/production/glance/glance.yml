@@ -1,0 +1,45 @@
+# Directory of the public apps (*.rpcu.io) on the production cluster.
+# Every new public app URL (HTTPRoute on https-external) MUST be added here.
+server:
+  port: 8080
+
+pages:
+  - name: RPCU
+    width: slim
+    hide-desktop-navigation: true
+    center-vertically: true
+    columns:
+      - size: full
+        widgets:
+          - type: monitor
+            title: Apps
+            cache: 1m
+            sites:
+              - title: Jellyfin
+                url: https://jellyfin.rpcu.io
+                icon: di:jellyfin
+              - title: Seerr
+                url: https://seerr.rpcu.io
+                icon: di:jellyseerr
+              - title: Jellysweep
+                url: https://jellysweep.rpcu.io
+                icon: si:jellyfin
+              - title: SparkyFitness
+                url: https://fit.rpcu.io
+                icon: mdi:dumbbell
+              - title: Dawarich
+                url: https://dawarich.rpcu.io
+                icon: mdi:map-marker-path
+              - title: AirTrail
+                url: https://airtrail.rpcu.io
+                icon: mdi:airplane
+              - title: ntfy
+                url: https://ntfy.rpcu.io
+                icon: di:ntfy
+              - title: zot registry
+                url: https://zot.rpcu.io
+                icon: mdi:docker
+              - title: Chihiro
+                url: https://chihiro.rpcu.io
+                icon: mdi:application
+                alt-status-codes: [401]
