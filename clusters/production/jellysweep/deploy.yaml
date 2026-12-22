@@ -20,7 +20,7 @@ spec:
         - name: jellysweep
           # RPCU fork (github.com/RPCU/jellysweep, adds deletion requests);
           # bumped by hand, Renovate ignores it.
-          image: zot.rpcu.io/public/jellysweep:v0.16.2-rpcu.58ed8519
+          image: zot.rpcu.io/public/jellysweep:v0.16.2-rpcu.ebcc2a7b
           args:
             - serve
           resources:
@@ -79,6 +79,13 @@ spec:
                 secretKeyRef:
                   name: jellysweep-secrets
                   key: sonarr-api-key
+            # Fork feature: new deletion requests are posted to the same
+            # Discord webhook as the weekly digest (Vault secrets-production/jellysweep/discord).
+            - name: JELLYSWEEP_DISCORD_WEBHOOK_URL
+              valueFrom:
+                secretKeyRef:
+                  name: jellysweep-discord
+                  key: webhookUrl
           readinessProbe:
             tcpSocket:
               port: jellysweep

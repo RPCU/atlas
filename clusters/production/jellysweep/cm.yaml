@@ -41,7 +41,7 @@ data:
     libraries:
       "Movies":
         enabled: true
-        cleanup_delay: 45
+        cleanup_delay: 7
         protection_period: 90
         filter:
           content_age_threshold: 120
@@ -53,7 +53,7 @@ data:
             - "favorites"
       "Shows":
         enabled: true
-        cleanup_delay: 45
+        cleanup_delay: 7
         protection_period: 90
         filter:
           content_age_threshold: 120
@@ -65,7 +65,7 @@ data:
             - "keep"
       "Animes":
         enabled: true
-        cleanup_delay: 45
+        cleanup_delay: 7
         protection_period: 90
         filter:
           content_age_threshold: 120
@@ -91,3 +91,9 @@ data:
     cache:
       enabled: true
       type: "memory"
+
+    # Fork feature: post every new deletion request to Discord. Webhook URL
+    # comes from JELLYSWEEP_DISCORD_WEBHOOK_URL (secret jellysweep-discord).
+    discord:
+      enabled: true
+      timeout: 10
