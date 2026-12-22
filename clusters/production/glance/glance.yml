@@ -15,36 +15,72 @@ branding:
     <p>RPCU · <a class="color-primary" href="https://docs.rpcu.io">docs.rpcu.io</a></p>
 
 # VPN indicator: widget HTML is inserted with innerHTML (scripts there never run),
-# so the probe lives in the document head and fills #vpn-status once it appears.
-# The browser itself fetches internal UIs (no-cors): any answer = on the RPCU
-# network with a trusted RPCU CA; DNS/TLS/timeout errors = not connected.
+# so the probe and its styles live in the document head. The visitor's browser
+# fetches internal UIs (no-cors): any answer = on the RPCU network with the RPCU
+# CA trusted; DNS/TLS/timeout errors = unreachable. The result goes to
+# <html data-rpcu-vpn="checking|on|off">: it drives the pill under the logo
+# (#vpn-status) and the badge/dimming of widgets with css-class rpcu-internal.
 document:
   head: |
+    <style>
+      .vpn-pill { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px;
+        padding: 5px 12px 5px 10px; border-radius: 999px; font-size: 1.2rem; cursor: help;
+        border: 1px solid var(--color-widget-content-border);
+        background: var(--color-widget-background); color: var(--color-text-base);
+        transition: border-color .3s, background .3s, color .3s; }
+      .vpn-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--color-text-subdue);
+        animation: vpn-pulse 1.2s ease-in-out infinite; }
+      html[data-rpcu-vpn="on"] .vpn-pill { color: var(--color-positive);
+        border-color: color-mix(in srgb, var(--color-positive) 45%, transparent);
+        background: color-mix(in srgb, var(--color-positive) 12%, var(--color-widget-background)); }
+      html[data-rpcu-vpn="on"] .vpn-dot { background: var(--color-positive); animation: none;
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-positive) 25%, transparent); }
+      html[data-rpcu-vpn="off"] .vpn-pill { color: var(--color-text-base);
+        border-color: color-mix(in srgb, var(--color-negative) 40%, transparent); }
+      html[data-rpcu-vpn="off"] .vpn-dot { background: var(--color-negative); animation: none; }
+      @keyframes vpn-pulse { 50% { opacity: .3; } }
+      .rpcu-internal .widget-header h2::after { margin-left: 10px; padding: 1px 8px; border-radius: 999px;
+        font-size: .85em; letter-spacing: 0; text-transform: none; content: "checking…";
+        color: var(--color-text-subdue); border: 1px solid var(--color-widget-content-border); }
+      html[data-rpcu-vpn="on"] .rpcu-internal .widget-header h2::after { content: "reachable";
+        color: var(--color-positive); border-color: color-mix(in srgb, var(--color-positive) 45%, transparent); }
+      html[data-rpcu-vpn="off"] .rpcu-internal .widget-header h2::after { content: "VPN required";
+        color: var(--color-negative); border-color: color-mix(in srgb, var(--color-negative) 45%, transparent); }
+      .rpcu-internal .widget-content { transition: opacity .3s, filter .3s; }
+      html[data-rpcu-vpn="off"] .rpcu-internal .widget-content { opacity: .5; filter: grayscale(.7); }
+      html[data-rpcu-vpn="off"] .rpcu-internal .widget-content:hover { opacity: .85; filter: none; }
+    </style>
     <script>
     (function () {
       var targets = ["https://os.rpcu.vpn/", "https://grafana.mgmt.rpcu.lan/"];
+      var labels = {
+        checking: ["Checking VPN…", "Probing the internal network from your browser"],
+        on: ["VPN connected", "Internal services are reachable from this browser"],
+        off: ["VPN off", "Internal services are unreachable: connect NetBird, and make sure this device trusts the RPCU CA. Chrome may also ask to allow local network access."]
+      };
+      var root = document.documentElement;
+      function set(state) {
+        root.dataset.rpcuVpn = state;
+        var el = document.getElementById("vpn-status");
+        if (el) { el.querySelector(".vpn-label").textContent = labels[state][0]; el.title = labels[state][1]; }
+      }
       function probe(url) {
         var c = new AbortController();
         var t = setTimeout(function () { c.abort(); }, 4000);
         return fetch(url, { mode: "no-cors", cache: "no-store", signal: c.signal })
           .finally(function () { clearTimeout(t); });
       }
-      function show(el, ok) {
-        el.innerHTML = ok
-          ? '<span class="color-positive">●</span> <span class="color-highlight">Connected to the RPCU network</span> · internal links work'
-          : '<span class="color-negative">●</span> <span class="color-highlight">Internal network unreachable</span> · connect NetBird (the RPCU CA must be trusted)';
+      function check() {
+        if (!root.dataset.rpcuVpn) set("checking");
+        Promise.any(targets.map(probe)).then(function () { set("on"); }, function () { set("off"); });
       }
-      function run() {
+      // the page content arrives after load: label the pill as soon as it exists
+      new MutationObserver(function () {
         var el = document.getElementById("vpn-status");
-        if (!el || el.dataset.probed) return;
-        el.dataset.probed = "1";
-        Promise.any(targets.map(probe)).then(function () { show(el, true); }, function () { show(el, false); });
-      }
-      new MutationObserver(run).observe(document.documentElement, { childList: true, subtree: true });
-      setInterval(function () {
-        var el = document.getElementById("vpn-status");
-        if (el) { delete el.dataset.probed; run(); }
-      }, 60000);
+        if (el && !el.dataset.ready) { el.dataset.ready = "1"; set(root.dataset.rpcuVpn || "checking"); }
+      }).observe(root, { childList: true, subtree: true });
+      check();
+      setInterval(check, 60000);
     })();
     </script>
 
@@ -82,6 +118,7 @@ pages:
                 <img src="/assets/app-icon.png" alt="RPCU" width="120" height="120" style="margin:0 auto">
                 <div class="size-h2 color-highlight" style="margin-top:12px">RPCU</div>
                 <div class="size-h5">Open source cloud infrastructure</div>
+                <div id="vpn-status" class="vpn-pill"><span class="vpn-dot"></span><span class="vpn-label">Checking VPN…</span></div>
               </div>
           - type: clock
             hour-format: 24h
@@ -197,14 +234,9 @@ pages:
               {{ end }}
               </ul>
           # Internal services: only reachable over NetBird. Add new internal UIs here.
-          - type: html
-            hide-header: true
-            source: |
-              <div id="vpn-status" class="size-h5" style="text-align:center">
-                <span class="color-subdue">●</span> Checking the VPN…
-              </div>
           - type: monitor
             title: Internal · Infrastructure
+            css-class: rpcu-internal
             cache: 1m
             sites:
               - title: OpenStack (Horizon)
@@ -232,6 +264,7 @@ pages:
                 alt-status-codes: [401]
           - type: monitor
             title: Internal · Media admin
+            css-class: rpcu-internal
             cache: 1m
             sites:
               - title: Radarr
