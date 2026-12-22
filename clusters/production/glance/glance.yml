@@ -2,15 +2,53 @@
 # Every new public app URL (HTTPRoute on https-external) MUST be added here.
 server:
   port: 8080
+  # RPCU logo/favicon (ConfigMap glance-assets, from aletheia public/logo.png)
+  assets-path: /app/assets
+
+branding:
+  app-name: RPCU
+  logo-url: /assets/logo.png
+  favicon-url: /assets/favicon.png
+  app-icon-url: /assets/app-icon.png
+  app-background-color: "#0f1626"
+  custom-footer: |
+    <p>RPCU · <a class="color-primary" href="https://docs.rpcu.io">docs.rpcu.io</a></p>
+
+# Colours from the RPCU logo: deep navy, sky blue, violet ring.
+theme:
+  background-color: 222 44 11
+  primary-color: 199 76 58
+  positive-color: 165 55 48
+  negative-color: 352 75 62
+  contrast-multiplier: 1.15
+  presets:
+    rpcu-light:
+      light: true
+      background-color: 212 40 95
+      primary-color: 219 52 34
+      positive-color: 165 60 32
+      negative-color: 352 70 48
+      contrast-multiplier: 1.1
+    rpcu-violet:
+      background-color: 245 30 12
+      primary-color: 247 60 74
+      contrast-multiplier: 1.15
 
 pages:
-  - name: RPCU
+  - name: Home
     width: slim
-    hide-desktop-navigation: true
     center-vertically: true
     columns:
       - size: small
         widgets:
+          - type: html
+            hide-header: true
+            source: |
+              <div style="text-align:center; margin-bottom:24px">
+                <img src="/assets/app-icon.png" alt="RPCU" width="120" height="120" style="margin:0 auto">
+                <div class="size-h2 color-highlight" style="margin-top:12px">RPCU</div>
+                <div class="size-h5">Open source cloud infrastructure</div>
+              </div>
           - type: clock
             hour-format: 24h
             timezones:

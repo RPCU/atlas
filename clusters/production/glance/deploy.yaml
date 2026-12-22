@@ -50,6 +50,8 @@ spec:
           volumeMounts:
             - name: config
               mountPath: /app/config
+            - name: assets
+              mountPath: /app/assets
             - name: rpcu-ca
               mountPath: /etc/rpcu-ca
               readOnly: true
@@ -57,6 +59,9 @@ spec:
         - name: config
           configMap:
             name: glance-config
+        - name: assets
+          configMap:
+            name: glance-assets
         - name: rpcu-ca
           configMap:
             # trust-manager Bundle rpcu-ca-trust, synced to every namespace
