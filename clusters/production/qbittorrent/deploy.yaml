@@ -32,9 +32,9 @@ spec:
           resources:
             # 72h Mimir (2026-09-28): mem p95 138Mi / max 151Mi, CPU p95 8m
             # (max 69m). 2026-12-22: OOMKilled in a loop at 1Gi during a
-            # download batch (libtorrent 2 mmap I/O counts mapped files
-            # against the cgroup). Disk I/O switched to POSIX in
-            # qBittorrent.conf and the limit raised for headroom.
+            # download batch (libtorrent 2's default memory-mapped I/O
+            # counts mapped files against the cgroup). Kept the default I/O
+            # by choice and raised the limit; raise it again if it recurs.
             requests:
               memory: 144Mi
               cpu: 10m
