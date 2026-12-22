@@ -10,8 +10,10 @@ configMapGenerator:
   - name: glance-config
     files:
       - glance.yml
+  # PNGs are stored as *.img: Flux source-controller drops *.png from the
+  # artifact by default, which breaks the build. Keys keep the .png names.
   - name: glance-assets
     files:
-      - assets/logo.png
-      - assets/favicon.png
-      - assets/app-icon.png
+      - logo.png=assets/logo.img
+      - favicon.png=assets/favicon.img
+      - app-icon.png=assets/app-icon.img
