@@ -20,6 +20,10 @@ spec:
         - name: glance
           image: glanceapp/glance:v0.8.8
           args: ["--config", "/app/config/glance.yml"]
+          env:
+            # Trust the internal RPCU CA (mimir.mgmt.rpcu.lan) on top of the system roots.
+            - name: SSL_CERT_DIR
+              value: /etc/ssl/certs:/etc/rpcu-ca
           ports:
             - name: http
               containerPort: 8080
@@ -46,7 +50,14 @@ spec:
           volumeMounts:
             - name: config
               mountPath: /app/config
+            - name: rpcu-ca
+              mountPath: /etc/rpcu-ca
+              readOnly: true
       volumes:
         - name: config
           configMap:
             name: glance-config
+        - name: rpcu-ca
+          configMap:
+            # trust-manager Bundle rpcu-ca-trust, synced to every namespace
+            name: rpcu-ca-trust

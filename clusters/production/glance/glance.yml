@@ -56,3 +56,60 @@ pages:
                 url: https://chihiro.rpcu.io
                 icon: mdi:application
                 alt-status-codes: [401]
+          - type: custom-api
+            title: Hypervisors
+            cache: 1m
+            url: https://mimir.mgmt.rpcu.lan/prometheus/api/v1/query
+            headers:
+              X-Scope-OrgID: anonymous
+            parameters:
+              query: 100 * (1 - avg by (node) (rate(node_cpu_seconds_total{cluster="openstack",job="node-exporter",mode="idle"}[5m])))
+            subrequests:
+              mem:
+                url: https://mimir.mgmt.rpcu.lan/prometheus/api/v1/query
+                headers:
+                  X-Scope-OrgID: anonymous
+                parameters:
+                  query: 100 * (1 - sum by (node) (node_memory_MemAvailable_bytes{cluster="openstack",job="node-exporter"}) / sum by (node) (node_memory_MemTotal_bytes{cluster="openstack",job="node-exporter"}))
+              var:
+                url: https://mimir.mgmt.rpcu.lan/prometheus/api/v1/query
+                headers:
+                  X-Scope-OrgID: anonymous
+                parameters:
+                  query: 100 * (1 - sum by (node) (node_filesystem_avail_bytes{cluster="openstack",job="node-exporter",mountpoint="/var"}) / sum by (node) (node_filesystem_size_bytes{cluster="openstack",job="node-exporter",mountpoint="/var"}))
+              ceph:
+                url: https://mimir.mgmt.rpcu.lan/prometheus/api/v1/query
+                headers:
+                  X-Scope-OrgID: anonymous
+                parameters:
+                  query: label_replace(max(ceph_cluster_total_used_bytes{cluster="openstack"}) / 2^40, "m", "used", "", "") or label_replace(max(ceph_cluster_total_bytes{cluster="openstack"}) / 2^40, "m", "total", "", "")
+            template: |
+              {{ $mem := (.Subrequest "mem").JSON.Array "data.result" }}
+              {{ $var := (.Subrequest "var").JSON.Array "data.result" }}
+              <ul class="list list-gap-10">
+              {{ range sortByString "metric.node" "asc" (.JSON.Array "data.result") }}
+                {{ $n := .String "metric.node" }}
+                <li class="flex justify-between items-center">
+                  <span class="color-highlight size-h4">{{ $n }}</span>
+                  <span class="size-h5">
+                    CPU <span class="{{ if ge (.Float "value.1") 85.0 }}color-negative{{ else }}color-highlight{{ end }}">{{ printf "%.0f" (.Float "value.1") }}%</span>
+                    · RAM {{ range $mem }}{{ if eq (.String "metric.node") $n }}<span class="{{ if ge (.Float "value.1") 85.0 }}color-negative{{ else }}color-highlight{{ end }}">{{ printf "%.0f" (.Float "value.1") }}%</span>{{ end }}{{ end }}
+                    · /var {{ range $var }}{{ if eq (.String "metric.node") $n }}<span class="{{ if ge (.Float "value.1") 85.0 }}color-negative{{ else }}color-highlight{{ end }}">{{ printf "%.0f" (.Float "value.1") }}%</span>{{ end }}{{ end }}
+                  </span>
+                </li>
+              {{ end }}
+              {{ $used := 0.0 }}{{ $total := 0.0 }}
+              {{ range (.Subrequest "ceph").JSON.Array "data.result" }}
+                {{ if eq (.String "metric.m") "used" }}{{ $used = .Float "value.1" }}{{ else }}{{ $total = .Float "value.1" }}{{ end }}
+              {{ end }}
+              {{ if gt $total 0.0 }}
+                {{ $pct := mul (div $used $total) 100 }}
+                <li class="flex justify-between items-center">
+                  <span class="color-highlight size-h4">Ceph</span>
+                  <span class="size-h5">
+                    <span class="{{ if ge $pct 85.0 }}color-negative{{ else }}color-highlight{{ end }}">{{ printf "%.0f" $pct }}%</span>
+                    · {{ printf "%.2f" $used }} / {{ printf "%.2f" $total }} TiB raw
+                  </span>
+                </li>
+              {{ end }}
+              </ul>
