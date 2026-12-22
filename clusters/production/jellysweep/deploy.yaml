@@ -18,7 +18,9 @@ spec:
     spec:
       containers:
         - name: jellysweep
-          image: ghcr.io/jon4hz/jellysweep:v0.16.2
+          # RPCU fork (github.com/RPCU/jellysweep, adds deletion requests);
+          # bumped by hand, Renovate ignores it.
+          image: zot.rpcu.io/public/jellysweep:v0.16.2-rpcu.de14b54e
           args:
             - serve
           resources:
