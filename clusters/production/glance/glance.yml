@@ -242,6 +242,14 @@ pages:
               - title: Jellystat
                 url: https://jellystat.production.rpcu.lan
                 icon: di:jellystat
+          - type: bookmarks
+            title: Code
+            groups:
+              - links:
+                  - title: RPCU on GitHub
+                    url: https://github.com/orgs/RPCU/repositories
+                    description: All RPCU repositories
+                    icon: di:github
           - type: custom-api
             title: Hypervisors
             cache: 1m
