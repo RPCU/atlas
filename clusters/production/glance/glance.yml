@@ -56,6 +56,13 @@ pages:
                 url: https://chihiro.rpcu.io
                 icon: mdi:application
                 alt-status-codes: [401]
+              # Hosted outside the production cluster
+              - title: NetBird
+                url: https://netbird.rpcu.io
+                icon: di:netbird
+              - title: Docs
+                url: https://docs.rpcu.io
+                icon: mdi:book-open-variant
               # Not ours: Zitadel Cloud tenant (SSO for every app)
               - title: Zitadel
                 url: https://rpcu-gabeck.eu1.zitadel.cloud/ui/console
