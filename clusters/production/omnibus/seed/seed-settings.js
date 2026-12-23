@@ -1,8 +1,13 @@
-// Seeds Omnibus SystemSetting rows from env before the server starts.
-// Every OMNIBUS_SETTING_<key> env var (non-empty) is upserted as setting
-// <key> (lowercased), e.g. OMNIBUS_SETTING_CV_API_KEY -> cv_api_key.
-// Values go in as plaintext: the server's db-init encrypts secret keys
-// (cv_api_key, metron_*, ...) with NEXTAUTH_SECRET on this same boot.
+// Seeds Omnibus' DB-only configuration from env before the server starts.
+//
+// * Every OMNIBUS_SETTING_<KEY> env var (non-empty) is upserted as SystemSetting
+//   <key> (lowercased), e.g. OMNIBUS_SETTING_CV_API_KEY -> cv_api_key. Values go
+//   in as plaintext: the server's db-init encrypts secret keys (cv_api_key,
+//   prowlarr_key, ...) with NEXTAUTH_SECRET on this same boot.
+// * OMNIBUS_SEED_DOWNLOAD_CLIENTS / OMNIBUS_SEED_INDEXERS: JSON arrays of
+//   DownloadClient / Indexer rows, upserted by "id" (rows added in the UI with
+//   other ids are left alone).
+//
 // Git/Vault win: a value changed in the UI is overwritten at the next start.
 const { createRequire } = require('module');
 const req = createRequire('/app/');
@@ -13,8 +18,12 @@ const settings = Object.entries(process.env)
   .filter(([k, v]) => k.startsWith(PREFIX) && v && v.trim())
   .map(([k, v]) => [k.slice(PREFIX.length).toLowerCase(), v.trim()]);
 
+const tables = [
+  ['OMNIBUS_SEED_DOWNLOAD_CLIENTS', 'downloadClient'],
+  ['OMNIBUS_SEED_INDEXERS', 'indexer'],
+];
+
 (async () => {
-  if (settings.length === 0) return;
   const prisma = new PrismaClient();
   try {
     for (const [key, value] of settings) {
@@ -24,6 +33,14 @@ const settings = Object.entries(process.env)
         create: { key, value },
       });
       console.log(`[seed-settings] ${key} set from env`);
+    }
+    for (const [env, model] of tables) {
+      if (!process.env[env]) continue;
+      for (const row of JSON.parse(process.env[env])) {
+        const { id, ...data } = row;
+        await prisma[model].upsert({ where: { id }, update: data, create: row });
+        console.log(`[seed-settings] ${model} ${id} (${row.name}) set from env`);
+      }
     }
   } finally {
     await prisma.$disconnect();
