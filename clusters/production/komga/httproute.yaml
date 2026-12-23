@@ -1,0 +1,39 @@
+# Public, native Zitadel OIDC (no oauth2-proxy: OPDS readers and the Komga
+# mobile apps use per-user API keys).
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: komga
+spec:
+  parentRefs:
+    - name: https-external
+      namespace: kgateway-system
+      sectionName: https
+  hostnames:
+    - "komga.rpcu.io"
+  rules:
+    # Claiming an unclaimed server makes the caller its admin. The admin is
+    # claimed in-cluster (AGENTS.md); never from the internet. GET (the UI's
+    # "is it claimed?" check) stays open.
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api/v1/claim
+          method: POST
+      filters:
+        - type: RequestRedirect
+          requestRedirect:
+            path:
+              type: ReplaceFullPath
+              replaceFullPath: /
+            statusCode: 302
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: komga
+          port: 25600
+      timeouts:
+        request: 600s
+        backendRequest: 600s

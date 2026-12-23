@@ -1,0 +1,12 @@
+# SQLite DB, cache, logs, backups. Must be a local block volume (Cinder), not
+# the NFS-backed media share: SQLite over NFS can corrupt.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: omnibus-config
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi

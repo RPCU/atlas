@@ -1,0 +1,11 @@
+# Komga's SQLite DBs, Lucene index and thumbnails (local Cinder volume, not NFS).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: komga-config
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi

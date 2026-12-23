@@ -1,0 +1,104 @@
+# Komga: comic/manga reading server (web reader, OPDS, Tachiyomi/Mihon).
+# Reads the library Omnibus manages (media:/manga/library), read-only.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: komga
+  labels:
+    app: komga
+spec:
+  strategy:
+    type: Recreate
+  replicas: 1
+  selector:
+    matchLabels:
+      app: komga
+  template:
+    metadata:
+      labels:
+        app: komga
+    spec:
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+      containers:
+        - name: komga
+          image: ghcr.io/gotson/komga:1.30.3
+          ports:
+            - name: http
+              containerPort: 25600
+          env:
+            - name: TZ
+              value: Europe/Paris
+            - name: JAVA_TOOL_OPTIONS
+              value: "-Xmx1g"
+            # Behind envoy: build https://komga.rpcu.io redirect URIs from
+            # X-Forwarded-*.
+            - name: SERVER_FORWARD_HEADERS_STRATEGY
+              value: framework
+            # --- Zitadel OIDC (registration id "zitadel") ---
+            - name: SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_ZITADEL_PROVIDER
+              value: zitadel
+            - name: SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_ZITADEL_CLIENT_NAME
+              value: RPCU
+            - name: SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_ZITADEL_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: komga-oidc
+                  key: attribute.client_id
+            - name: SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_ZITADEL_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: komga-oidc
+                  key: attribute.client_secret
+            - name: SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_ZITADEL_SCOPE
+              value: openid,email,profile
+            - name: SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_ZITADEL_AUTHORIZATION_GRANT_TYPE
+              value: authorization_code
+            - name: SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_ZITADEL_REDIRECT_URI
+              value: "{baseUrl}/{action}/oauth2/code/{registrationId}"
+            - name: SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_ZITADEL_ISSUER_URI
+              value: https://rpcu-gabeck.eu1.zitadel.cloud
+            - name: SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_ZITADEL_USER_NAME_ATTRIBUTE
+              value: sub
+            # First SSO login creates the account (matched by verified email).
+            - name: KOMGA_OAUTH2ACCOUNTCREATION
+              value: "true"
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: media
+              mountPath: /data
+              subPath: manga/library
+              readOnly: true
+          startupProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 15
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 512Mi
+            limits:
+              memory: 1536Mi
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: komga-config
+        - name: media
+          persistentVolumeClaim:
+            claimName: media
