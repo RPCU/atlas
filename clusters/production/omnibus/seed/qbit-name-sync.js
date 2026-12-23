@@ -28,9 +28,10 @@ async function tick() {
     const parts = rel.split(path.sep);
     const top = parts[0];
     const name = t.name.replace(/[\/\0]/g, ' ').trim();
+    if (top === name) continue; // already what the importer looks for
     const ext = parts.length === 1 ? path.extname(top) : '';
-    const want = parts.length === 1 && path.basename(top, ext) !== name ? name + ext : name;
-    if (top === want || top === name + ext) continue;
+    if (ext && top === name + ext) continue; // importer also tries <name><ext>
+    const want = ext && !name.toLowerCase().endsWith(ext.toLowerCase()) ? name + ext : name;
     const r = parts.length === 1
       ? await post('renameFile', { hash: t.hash, oldPath: top, newPath: want })
       : await post('renameFolder', { hash: t.hash, oldPath: top, newPath: want });
