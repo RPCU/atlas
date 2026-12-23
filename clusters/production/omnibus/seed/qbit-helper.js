@@ -1,4 +1,6 @@
-// Omnibus' importer finds a finished torrent at <client localPath>/<torrent name>
+// Two jobs for the torrents Omnibus hands to qBittorrent, every 10s.
+//
+// 1. On-disk names. Omnibus' importer finds a finished torrent at <client localPath>/<torrent name>
 // (it ignores qBittorrent's content_path), but a torrent often puts something
 // else on disk: name "Dragon Ball Super v24 (2026) (Digital)" -> folder
 // "Dragon Ball Super/". Every 10s, for each torrent in the omnibus category,
@@ -11,6 +13,17 @@
 const path = require('path');
 const QBIT = process.env.QBIT_URL || 'http://qbittorrent.media:8080';
 const CATEGORY = process.env.QBIT_CATEGORY || 'omnibus';
+// 2. Seed limit for PUBLIC torrents. Omnibus copies each import into the
+// library (and writes metadata into that copy), so the download is a second
+// copy until qBittorrent removes it. Its global share action is "remove
+// torrent and its files"; Omnibus' automatic grabs set no limit, so only
+// ratio 1.0 would ever trigger it. Give every non-private torrent in these
+// categories ratio PUBLIC_RATIO or PUBLIC_SEED_MINUTES of seeding, whichever
+// comes first. Private trackers (C411...) keep the global rule: their seeding
+// requirements come first.
+const LIMIT_CATEGORIES = (process.env.QBIT_LIMIT_CATEGORIES || 'omnibus,omnibus-imported').split(',');
+const PUBLIC_RATIO = process.env.PUBLIC_RATIO || '1';
+const PUBLIC_SEED_MINUTES = process.env.PUBLIC_SEED_MINUTES || '1440';
 
 const post = (ep, params) => fetch(`${QBIT}/api/v2/torrents/${ep}`, {
   method: 'POST',
@@ -35,13 +48,31 @@ async function tick() {
     const r = parts.length === 1
       ? await post('renameFile', { hash: t.hash, oldPath: top, newPath: want })
       : await post('renameFolder', { hash: t.hash, oldPath: top, newPath: want });
-    console.log(`[qbit-name-sync] ${r.ok ? 'renamed' : `rename failed (${r.status} ${await r.text()})`}: "${top}" -> "${want}"`);
+    console.log(`[qbit-helper] ${r.ok ? 'renamed' : `rename failed (${r.status} ${await r.text()})`}: "${top}" -> "${want}"`);
+  }
+}
+
+async function limitPublic() {
+  for (const cat of LIMIT_CATEGORIES) {
+    const res = await fetch(`${QBIT}/api/v2/torrents/info?category=${encodeURIComponent(cat)}`);
+    if (!res.ok) throw new Error(`torrents/info ${res.status}`);
+    const todo = (await res.json()).filter((t) => t.private === false
+      && (String(t.ratio_limit) !== PUBLIC_RATIO || String(t.seeding_time_limit) !== PUBLIC_SEED_MINUTES));
+    if (!todo.length) continue;
+    const r = await post('setShareLimits', {
+      hashes: todo.map((t) => t.hash).join('|'),
+      ratioLimit: PUBLIC_RATIO,
+      seedingTimeLimit: PUBLIC_SEED_MINUTES,
+      inactiveSeedingTimeLimit: '-2',
+    });
+    for (const t of todo) console.log(`[qbit-helper] ${r.ok ? 'seed limit set' : `seed limit failed (${r.status})`} (ratio ${PUBLIC_RATIO} / ${PUBLIC_SEED_MINUTES} min): "${t.name}"`);
   }
 }
 
 (async () => {
   for (;;) {
-    await tick().catch((e) => console.error(`[qbit-name-sync] ${e.message}`));
+    await tick().catch((e) => console.error(`[qbit-helper] ${e.message}`));
+    await limitPublic().catch((e) => console.error(`[qbit-helper] ${e.message}`));
     await new Promise((r) => setTimeout(r, 10000));
   }
 })();

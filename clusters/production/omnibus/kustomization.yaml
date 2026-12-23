@@ -10,8 +10,9 @@ resources:
   - httproute.yaml
 configMapGenerator:
   # seed-settings.js: DB-only settings from env at every start;
-  # qbit-name-sync.js: sidecar renaming on-disk content to the torrent name
+  # qbit-helper.js: sidecar renaming on-disk content to the torrent name
+  # and limiting public torrents' seeding
   - name: omnibus-seed
     files:
       - seed/seed-settings.js
-      - seed/qbit-name-sync.js
+      - seed/qbit-helper.js
