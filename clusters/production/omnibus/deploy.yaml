@@ -148,7 +148,7 @@ spec:
             # and the torrent keeps seeding.
             - name: OMNIBUS_SEED_DOWNLOAD_CLIENTS
               value: >-
-                [{"id":"rpcu-qbittorrent","name":"qBittorrent","type":"qbit","protocol":"Torrent","url":"http://qbittorrent.media:8080","category":"omnibus"}]
+                [{"id":"rpcu-qbittorrent","name":"qBittorrent","type":"qbit","protocol":"Torrent","url":"http://qbittorrent.media:8080","category":"omnibus","localPath":"/media/downloads"}]
           volumeMounts:
             - name: config
               mountPath: /config
