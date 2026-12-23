@@ -9,7 +9,9 @@ resources:
   - service.yaml
   - httproute.yaml
 configMapGenerator:
-  # Seeds DB-only settings (ComicVine key) from env at every start
+  # seed-settings.js: DB-only settings from env at every start;
+  # qbit-name-sync.js: sidecar keeping torrent names = on-disk names
   - name: omnibus-seed
     files:
       - seed/seed-settings.js
+      - seed/qbit-name-sync.js
