@@ -1,0 +1,34 @@
+// Seeds Omnibus SystemSetting rows from env before the server starts.
+// Every OMNIBUS_SETTING_<key> env var (non-empty) is upserted as setting
+// <key> (lowercased), e.g. OMNIBUS_SETTING_CV_API_KEY -> cv_api_key.
+// Values go in as plaintext: the server's db-init encrypts secret keys
+// (cv_api_key, metron_*, ...) with NEXTAUTH_SECRET on this same boot.
+// Git/Vault win: a value changed in the UI is overwritten at the next start.
+const { createRequire } = require('module');
+const req = createRequire('/app/');
+const { PrismaClient } = req('@prisma/client');
+
+const PREFIX = 'OMNIBUS_SETTING_';
+const settings = Object.entries(process.env)
+  .filter(([k, v]) => k.startsWith(PREFIX) && v && v.trim())
+  .map(([k, v]) => [k.slice(PREFIX.length).toLowerCase(), v.trim()]);
+
+(async () => {
+  if (settings.length === 0) return;
+  const prisma = new PrismaClient();
+  try {
+    for (const [key, value] of settings) {
+      await prisma.systemSetting.upsert({
+        where: { key },
+        update: { value },
+        create: { key, value },
+      });
+      console.log(`[seed-settings] ${key} set from env`);
+    }
+  } finally {
+    await prisma.$disconnect();
+  }
+})().catch((e) => {
+  // Never block the app on seeding.
+  console.error(`[seed-settings] failed: ${e.message}`);
+});

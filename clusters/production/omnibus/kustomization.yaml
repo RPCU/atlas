@@ -8,3 +8,8 @@ resources:
   - deploy.yaml
   - service.yaml
   - httproute.yaml
+configMapGenerator:
+  # Seeds DB-only settings (ComicVine key) from env at every start
+  - name: omnibus-seed
+    files:
+      - seed/seed-settings.js
