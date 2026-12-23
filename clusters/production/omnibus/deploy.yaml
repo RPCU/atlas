@@ -207,8 +207,8 @@ spec:
             limits:
               # CBR -> CBZ conversion and scans of large archives
               memory: 2Gi
-        # Keeps qBittorrent torrent names equal to their on-disk top-level
-        # entry so Omnibus' importer finds them (see seed/qbit-name-sync.js).
+        # Renames each omnibus torrent's on-disk folder/file to the torrent
+        # name so Omnibus' importer finds it (see seed/qbit-name-sync.js).
         - name: qbit-name-sync
           image: ghcr.io/hankscafe/omnibus:v1.4.11
           command: [node, /seed/qbit-name-sync.js]
