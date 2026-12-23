@@ -133,12 +133,21 @@ spec:
                   key: API_KEY
             - name: OMNIBUS_SETTING_PROWLARR_CATEGORIES
               value: "7000,7030,8030"
+            # Grab multi-volume packs ("Dragon Ball Super v01-23 (Digital)"):
+            # English manga mostly ships as packs.
+            - name: OMNIBUS_SETTING_ALLOW_BULK_PACKS
+              value: "true"
             # Prowlarr indexer ids carrying books/comics: C411 (FR, private),
-            # Nyaa.si, Tokyo Toshokan. Empty table = every indexer (the movie
-            # trackers too). Seed limits 0 = qBittorrent's global share limit.
+            # Nyaa.si (Manga) = Nyaa's "Literature - English-translated"
+            # (English digital manga, scene names the matcher reads), Knaben
+            # (public meta-search fallback), Nyaa.si (anime), Tokyo Toshokan.
+            # Empty table = every indexer (the movie trackers too). Seed limits
+            # 0 = qBittorrent's global share limit.
             - name: OMNIBUS_SEED_INDEXERS
               value: >-
-                [{"id":54,"name":"C411","protocol":"torrent","priority":10,"seedTime":0,"seedRatio":0,"rss":true},
+                [{"id":56,"name":"Nyaa.si (Manga)","protocol":"torrent","priority":5,"seedTime":0,"seedRatio":0,"rss":true},
+                {"id":54,"name":"C411","protocol":"torrent","priority":10,"seedTime":0,"seedRatio":0,"rss":true},
+                {"id":57,"name":"Knaben","protocol":"torrent","priority":20,"seedTime":0,"seedRatio":0,"rss":true},
                 {"id":22,"name":"Nyaa.si","protocol":"torrent","priority":25,"seedTime":0,"seedRatio":0,"rss":true},
                 {"id":37,"name":"Tokyo Toshokan","protocol":"torrent","priority":30,"seedTime":0,"seedRatio":0,"rss":true}]
             # The arrs' qBittorrent (WebUI auth is bypassed in-cluster, like
