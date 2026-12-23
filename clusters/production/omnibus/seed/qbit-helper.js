@@ -64,6 +64,10 @@ async function limitPublic() {
       ratioLimit: PUBLIC_RATIO,
       seedingTimeLimit: PUBLIC_SEED_MINUTES,
       inactiveSeedingTimeLimit: '-2',
+      // Required since qBittorrent 5.x; Default = the global settings
+      // (action "remove torrent and its files").
+      shareLimitAction: 'Default',
+      shareLimitsMode: 'Default',
     });
     for (const t of todo) console.log(`[qbit-helper] ${r.ok ? 'seed limit set' : `seed limit failed (${r.status})`} (ratio ${PUBLIC_RATIO} / ${PUBLIC_SEED_MINUTES} min): "${t.name}"`);
   }
