@@ -1,0 +1,37 @@
+apiVersion: application.zitadel.didactiklabs.io/v1alpha1
+kind: Oidc
+metadata:
+  name: omnibus
+spec:
+  forProvider:
+    # Omnibus (NextAuth) logs users in natively via OIDC (discovery on the
+    # issuer, PKCE + client_secret_basic) and reads the "groups" claim, filled
+    # by the argus groupsClaim action from the user's role grants: members of
+    # "public-admin" become Omnibus admins. Role assertion must be on for the
+    # claim to appear.
+    accessTokenRoleAssertion: true
+    accessTokenType: OIDC_TOKEN_TYPE_BEARER
+    additionalOrigins: []
+    appType: OIDC_APP_TYPE_WEB
+    authMethodType: OIDC_AUTH_METHOD_TYPE_BASIC
+    clockSkew: 0s
+    devMode: false
+    grantTypes:
+      - OIDC_GRANT_TYPE_AUTHORIZATION_CODE
+    idTokenRoleAssertion: true
+    idTokenUserinfoAssertion: true
+    name: omnibus
+    orgId: "369994019545117645"
+    postLogoutRedirectUris:
+      - "*"
+    projectId: "370001231784969038" # public
+    redirectUris:
+      # NextAuth provider id "oidc"
+      - https://omnibus.rpcu.io/api/auth/callback/oidc
+    responseTypes:
+      - OIDC_RESPONSE_TYPE_CODE
+    skipNativeAppSuccessPage: false
+    version: OIDC_VERSION_1_0
+  writeConnectionSecretToRef:
+    name: omnibus-oidc
+    namespace: media

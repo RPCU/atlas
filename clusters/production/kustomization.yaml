@@ -20,6 +20,8 @@ resources:
   - bazarr
   - jellystat
   - jellysweep
+  - omnibus
+  - komga
   - palworld
   - dst
   - zot

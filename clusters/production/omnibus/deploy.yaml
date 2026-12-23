@@ -1,0 +1,158 @@
+# Omnibus: comic/manga manager (requests, downloads, metadata, web reader).
+# Upstream runs three containers (web, Rust engine, Redis) sharing the SQLite
+# DB in /config, so here they are one pod on one RWO volume and talk over
+# localhost. The engine's API mutates the DB/filesystem and must never be
+# exposed: it binds 127.0.0.1 only.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: omnibus
+  labels:
+    app: omnibus
+spec:
+  # Single replica on an RWO volume (and SQLite).
+  strategy:
+    type: Recreate
+  replicas: 1
+  selector:
+    matchLabels:
+      app: omnibus
+  template:
+    metadata:
+      labels:
+        app: omnibus
+    spec:
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+      initContainers:
+        # Manga is media: it lives on the shared "media" volume under manga/.
+        # Omnibus needs library, downloads, watched and unmatched inside ONE
+        # mount so its moves are renames, not copies; komga reads
+        # manga/library. Created once, owned by 1000 (the containers' user).
+        - name: media-dirs
+          image: busybox:1.37
+          securityContext:
+            runAsUser: 0
+            runAsGroup: 0
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+              for d in library downloads watched unmatched; do
+                mkdir -p /media/manga/$d
+              done
+              chown 1000:1000 /media/manga /media/manga/library /media/manga/downloads /media/manga/watched /media/manga/unmatched
+              chmod 2775 /media/manga /media/manga/library /media/manga/downloads /media/manga/watched /media/manga/unmatched
+          volumeMounts:
+            - name: media
+              mountPath: /media
+          resources:
+            requests:
+              cpu: 5m
+              memory: 8Mi
+      containers:
+        - name: omnibus
+          image: ghcr.io/hankscafe/omnibus:v1.4.11
+          ports:
+            - name: http
+              containerPort: 3000
+          env: &env
+            - name: TZ
+              value: Europe/Paris
+            - name: NEXTAUTH_URL
+              value: https://omnibus.rpcu.io
+            - name: NEXTAUTH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: omnibus-config
+                  key: nextauthSecret
+            - name: DATABASE_URL
+              value: file:/config/omnibus.db
+            - name: OMNIBUS_REDIS_URL
+              value: redis://127.0.0.1:6379/0
+            - name: OMNIBUS_ENGINE_URL
+              value: http://127.0.0.1:8000
+            - name: OMNIBUS_NODE_URL
+              value: http://127.0.0.1:3000
+            - name: OMNIBUS_ENGINE_BIND
+              value: 127.0.0.1:8000
+            - name: OMNIBUS_CACHE_DIR
+              value: /config/cache
+            - name: OMNIBUS_LOGS_DIR
+              value: /config/logs
+            - name: OMNIBUS_BACKUPS_DIR
+              value: /config/backups
+            - name: OMNIBUS_WATCHED_DIR
+              value: /data/watched
+            - name: OMNIBUS_AWAITING_MATCH_DIR
+              value: /data/unmatched
+            # Group-writable files, like the rest of the media share.
+            - name: UMASK
+              value: "002"
+          volumeMounts: &mounts
+            - name: config
+              mountPath: /config
+            - name: media
+              mountPath: /data
+              subPath: manga
+          startupProbe:
+            # The entrypoint runs `prisma db push` before the server starts.
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /api/setup/check
+              port: http
+            periodSeconds: 15
+            timeoutSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 384Mi
+            limits:
+              memory: 1536Mi
+        - name: engine
+          image: ghcr.io/hankscafe/omnibus-engine:v1.4.11
+          env: *env
+          volumeMounts: *mounts
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              # CBR -> CBZ conversion and scans of large archives
+              memory: 2Gi
+        - name: redis
+          image: redis:7-alpine
+          # Job queue only, nothing worth persisting.
+          args: ["--bind", "127.0.0.1", "--save", "", "--appendonly", "no"]
+          volumeMounts:
+            - name: redis
+              mountPath: /data
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 256Mi
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: omnibus-config
+        - name: media
+          persistentVolumeClaim:
+            claimName: media
+        - name: redis
+          emptyDir: {}

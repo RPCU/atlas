@@ -1,0 +1,14 @@
+# Only the web app. The engine (DB/filesystem-mutating API) and Redis listen on
+# the pod's localhost and are never exposed.
+apiVersion: v1
+kind: Service
+metadata:
+  name: omnibus
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http
+  selector:
+    app: omnibus

@@ -146,6 +146,12 @@ pages:
               - title: Jellysweep
                 url: https://jellysweep.rpcu.io
                 icon: si:jellyfin
+              - title: Omnibus
+                url: https://omnibus.rpcu.io
+                icon: mdi:book-open-page-variant
+              - title: Komga
+                url: https://komga.rpcu.io
+                icon: di:komga
               - title: SparkyFitness
                 url: https://fit.rpcu.io
                 icon: mdi:dumbbell
