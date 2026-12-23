@@ -28,6 +28,7 @@ spec:
         fsGroup: 1000
         fsGroupChangePolicy: OnRootMismatch
       initContainers:
+        # Also creates cache/, logs/ and backups/ on the config volume.
         # Manga is media: it lives on the shared "media" volume under manga/.
         # Omnibus needs library, downloads, watched and unmatched inside ONE
         # mount so its moves are renames, not copies; komga reads
@@ -47,9 +48,15 @@ spec:
               done
               chown 1000:1000 /media/manga /media/manga/library /media/manga/downloads /media/manga/watched /media/manga/unmatched
               chmod 2775 /media/manga /media/manga/library /media/manga/downloads /media/manga/watched /media/manga/unmatched
+              # Omnibus does not create these itself (System Health: "cache
+              # directory is missing, reading and conversions will fail").
+              mkdir -p /config/cache /config/logs /config/backups
+              chown 1000:1000 /config/cache /config/logs /config/backups
           volumeMounts:
             - name: media
               mountPath: /media
+            - name: config
+              mountPath: /config
           resources:
             requests:
               cpu: 5m
