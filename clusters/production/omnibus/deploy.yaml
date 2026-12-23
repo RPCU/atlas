@@ -63,6 +63,10 @@ spec:
           env: &env
             - name: TZ
               value: Europe/Paris
+            # Next.js standalone listens on $HOSTNAME (the pod name, i.e. the
+            # pod IP) by default; the engine calls back on 127.0.0.1:3000.
+            - name: HOSTNAME
+              value: 0.0.0.0
             - name: NEXTAUTH_URL
               value: https://omnibus.rpcu.io
             - name: NEXTAUTH_SECRET
