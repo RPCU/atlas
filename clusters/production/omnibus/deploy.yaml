@@ -57,6 +57,13 @@ spec:
       containers:
         - name: omnibus
           image: ghcr.io/hankscafe/omnibus:v1.4.11
+          # The image's entrypoint runs `prisma db push` then execs these args:
+          # seed DB-only settings from env first, then start the server (whose
+          # db-init encrypts the seeded secrets).
+          args:
+            - sh
+            - -c
+            - node /seed/seed-settings.js; exec node server.js
           ports:
             - name: http
               containerPort: 3000
@@ -97,12 +104,23 @@ spec:
             # Group-writable files, like the rest of the media share.
             - name: UMASK
               value: "002"
-          volumeMounts: &mounts
+            # DB-only settings seeded at start (seed/seed-settings.js; only the
+            # web container runs it). Optional until Vault has the key.
+            - name: OMNIBUS_SETTING_CV_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: omnibus-comicvine
+                  key: apiKey
+                  optional: true
+          volumeMounts:
             - name: config
               mountPath: /config
             - name: media
               mountPath: /data
               subPath: manga
+            - name: seed
+              mountPath: /seed
+              readOnly: true
           startupProbe:
             # The entrypoint runs `prisma db push` before the server starts.
             tcpSocket:
@@ -130,7 +148,12 @@ spec:
         - name: engine
           image: ghcr.io/hankscafe/omnibus-engine:v1.4.11
           env: *env
-          volumeMounts: *mounts
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: media
+              mountPath: /data
+              subPath: manga
           resources:
             requests:
               cpu: 50m
@@ -160,3 +183,6 @@ spec:
             claimName: media
         - name: redis
           emptyDir: {}
+        - name: seed
+          configMap:
+            name: omnibus-seed
