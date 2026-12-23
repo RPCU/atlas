@@ -207,6 +207,21 @@ spec:
             limits:
               # CBR -> CBZ conversion and scans of large archives
               memory: 2Gi
+        # Keeps qBittorrent torrent names equal to their on-disk top-level
+        # entry so Omnibus' importer finds them (see seed/qbit-name-sync.js).
+        - name: qbit-name-sync
+          image: ghcr.io/hankscafe/omnibus:v1.4.11
+          command: [node, /seed/qbit-name-sync.js]
+          volumeMounts:
+            - name: seed
+              mountPath: /seed
+              readOnly: true
+          resources:
+            requests:
+              cpu: 5m
+              memory: 32Mi
+            limits:
+              memory: 96Mi
         - name: redis
           image: redis:7-alpine
           # Job queue only, nothing worth persisting.
