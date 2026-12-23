@@ -30,8 +30,8 @@ spec:
       initContainers:
         # Also creates cache/, logs/ and backups/ on the config volume.
         # Manga is media: it lives on the shared "media" volume under manga/.
-        # Omnibus needs library, downloads, watched and unmatched inside ONE
-        # mount so its moves are renames, not copies; komga reads
+        # Omnibus mounts the whole share (with qBittorrent's downloads) so
+        # moves are renames and torrent imports are hardlinks; komga reads
         # manga/library. Created once, owned by 1000 (the containers' user).
         - name: media-dirs
           image: busybox:1.37
@@ -105,9 +105,9 @@ spec:
             - name: OMNIBUS_BACKUPS_DIR
               value: /config/backups
             - name: OMNIBUS_WATCHED_DIR
-              value: /data/watched
+              value: /media/manga/watched
             - name: OMNIBUS_AWAITING_MATCH_DIR
-              value: /data/unmatched
+              value: /media/manga/unmatched
             # Group-writable files, like the rest of the media share.
             - name: UMASK
               value: "002"
@@ -119,12 +119,43 @@ spec:
                   name: omnibus-comicvine
                   key: apiKey
                   optional: true
+            # GetComics/direct downloads land here.
+            - name: OMNIBUS_SETTING_DOWNLOAD_PATH
+              value: /media/manga/downloads
+            # Prowlarr (same instance as the arrs), searched for Books/Comics
+            # (7000, 7030) and manga (8030) on the indexers below.
+            - name: OMNIBUS_SETTING_PROWLARR_URL
+              value: http://prowlarr.media:9696
+            - name: OMNIBUS_SETTING_PROWLARR_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: prowlarr-secrets
+                  key: API_KEY
+            - name: OMNIBUS_SETTING_PROWLARR_CATEGORIES
+              value: "7000,7030,8030"
+            # Prowlarr indexer ids carrying books/comics: C411 (FR, private),
+            # Nyaa.si, Tokyo Toshokan. Empty table = every indexer (the movie
+            # trackers too). Seed limits 0 = qBittorrent's global share limit.
+            - name: OMNIBUS_SEED_INDEXERS
+              value: >-
+                [{"id":54,"name":"C411","protocol":"torrent","priority":10,"seedTime":0,"seedRatio":0,"rss":true},
+                {"id":22,"name":"Nyaa.si","protocol":"torrent","priority":25,"seedTime":0,"seedRatio":0,"rss":true},
+                {"id":37,"name":"Tokyo Toshokan","protocol":"torrent","priority":30,"seedTime":0,"seedRatio":0,"rss":true}]
+            # The arrs' qBittorrent (WebUI auth is bypassed in-cluster, like
+            # radarr's client). Manual torrent management: everything lands in
+            # its default /media/downloads, which Omnibus sees at the same path
+            # (same mount), so imports into /media/manga/library are hardlinks
+            # and the torrent keeps seeding.
+            - name: OMNIBUS_SEED_DOWNLOAD_CLIENTS
+              value: >-
+                [{"id":"rpcu-qbittorrent","name":"qBittorrent","type":"qbit","protocol":"Torrent","url":"http://qbittorrent.media:8080","category":"omnibus"}]
           volumeMounts:
             - name: config
               mountPath: /config
+            # The whole media share, like the arrs: qBittorrent's downloads and
+            # the manga library on one mount, so imports are hardlinks.
             - name: media
-              mountPath: /data
-              subPath: manga
+              mountPath: /media
             - name: seed
               mountPath: /seed
               readOnly: true
@@ -159,8 +190,7 @@ spec:
             - name: config
               mountPath: /config
             - name: media
-              mountPath: /data
-              subPath: manga
+              mountPath: /media
           resources:
             requests:
               cpu: 50m
