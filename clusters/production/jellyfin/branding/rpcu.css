@@ -1,0 +1,73 @@
+/* RPCU branding for jellyfin-web: same palette as the homepage (../glance/glance.yml
+   `theme`). It only overrides variables and logos of the ElegantFin theme, which is
+   loaded by Dashboard > Branding > Custom CSS. That CSS is injected after this file,
+   hence the doubled selectors (higher specificity). */
+:root:not([data-theme="light"]) {
+  --rpcu-bg: hsl(222 44% 11%);
+  --rpcu-primary: hsl(199 76% 58%);
+  --rpcu-violet: hsl(247 60% 74%);
+  --rpcu-ink: #0b1220;
+
+  --darkerGradientPoint: var(--rpcu-bg);
+  --darkerGradientPointAlpha: hsl(222 44% 11% / .85);
+  --lighterGradientPoint: hsl(222 42% 17%);
+  --lighterGradientPointAlpha: hsl(222 42% 17% / .85);
+  --gradientPointAlpha: hsl(222 42% 17% / .3);
+  --headerColor: hsl(222 42% 15% / .8);
+  --drawerColor: hsl(222 42% 14% / .94);
+  --headerColorGradient: linear-gradient(180deg, hsl(222 44% 13% / .95) 30%, 55%, transparent 90%);
+  --headerColorGradientAlt: linear-gradient(180deg, hsl(222 44% 14%), 70%, transparent);
+  --borderColor: hsl(222 26% 32%);
+  --darkerBorderColor: hsl(222 28% 23%);
+  --selectorBackgroundColor: hsl(222 34% 24%);
+  --selectorBackgroundColorAlpha: hsl(222 34% 24% / .5);
+  --tableBodyColor: hsl(222 40% 15%);
+
+  --accentColor: var(--rpcu-primary);
+  --accentHoverColor: hsl(199 80% 68%);
+  --highlightOutlineColor: var(--rpcu-primary);
+  --checkboxCheckedBgColor: hsl(199 70% 42%);
+  --btnSubmitColor: var(--rpcu-primary);
+  --btnSubmitBorderColor: hsl(199 80% 68%);
+  --cardHoverBorderColor: var(--rpcu-primary);
+  --cardResumeProgressColor: var(--rpcu-primary);
+  --osdSeekBarPlayedColor: var(--rpcu-primary);
+}
+
+:root[data-theme="light"][data-theme] {
+  --rpcu-primary: hsl(219 52% 34%);
+  --rpcu-violet: hsl(247 45% 50%);
+  --rpcu-ink: #fff;
+
+  --darkerGradientPoint: hsl(212 40% 95%);
+  --lighterGradientPoint: hsl(212 40% 92%);
+  --accentColor: var(--rpcu-primary);
+  --accentHoverColor: hsl(219 52% 44%);
+  --highlightOutlineColor: var(--rpcu-primary);
+  --checkboxCheckedBgColor: var(--rpcu-primary);
+  --btnSubmitColor: var(--rpcu-primary);
+  --btnSubmitBorderColor: var(--rpcu-primary);
+  --cardHoverBorderColor: var(--rpcu-primary);
+  --cardResumeProgressColor: var(--rpcu-primary);
+  --osdSeekBarPlayedColor: var(--rpcu-primary);
+}
+
+/* Dark text on sky blue: the theme's white is only about 2.4:1 there.
+   Not in the admin dashboard, which does not load ElegantFin. */
+html:root:root :is(.button-submit, .MuiButton-colorPrimary, .btnStartNow, .navMenuOption-selected, .Mui-selected):not(.dashboardDocument *),
+html:root:root .actionSheetMenuItem:has(.listItemIcon.check) { color: var(--rpcu-ink) !important; }
+
+/* Logos: header, loading splash */
+html .pageTitleWithDefaultLogo.pageTitleWithDefaultLogo { background-image: url(rpcu/banner.png); }
+html[data-theme="light"] .pageTitleWithDefaultLogo.pageTitleWithDefaultLogo { background-image: url(rpcu/icon.png); }
+html .splashLogo.splashLogo { background-image: url(rpcu/icon.png); }
+html.preload { background-color: #101728; }
+
+/* Login: navy card, logo above the "Sign in" title when there is room for it */
+html #loginPage#loginPage .padded-left.padded-right.padded-bottom-page { background: var(--headerColor); }
+@media (min-height: 44em) {
+  html #loginPage .padded-left.padded-right.padded-bottom-page::before {
+    content: ""; position: absolute; left: 0; right: 0; bottom: calc(100% + 5em); height: 7em;
+    background: url(rpcu/icon.png) center / contain no-repeat;
+  }
+}
