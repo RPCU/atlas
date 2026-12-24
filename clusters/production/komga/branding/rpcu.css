@@ -22,3 +22,8 @@
 
 /* Logo (an inline background-image) */
 .v-image__image[style*="img/logo."] { background-image: url(../img/rpcu.png) !important; }
+
+/* SSO only: hide the email/password form, keep the Zitadel button. Cosmetic: local
+   accounts still work (API, OPDS readers, apps). Nothing is hidden while the Zitadel
+   button is missing. Break-glass: open /login?local */
+html:not([data-local-login]) form:has(.mdi-zitadel) > div:not(.row) { display: none; }
