@@ -10,3 +10,14 @@ resources:
   - custom-css-cm.yaml
   - pvc.yaml
   - pushsecret-oidc.yaml
+configMapGenerator:
+  # RPCU theme, logos and the script installing them (a change rolls the pod).
+  # PNGs are stored as *.img: Flux source-controller drops *.png from the artifact.
+  - name: jellyfin-branding
+    files:
+      - apply.sh=branding/apply.sh
+      - rpcu.css=branding/rpcu.css
+      - icon.png=branding/icon.img
+      - banner.png=branding/banner.img
+      - touch-icon.png=branding/touch-icon.img
+      - favicon.png=branding/favicon.img
