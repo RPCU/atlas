@@ -1,0 +1,117 @@
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: postgres-backup
+spec:
+  schedule: "0 2 * * *" # UTC, staggered per overlay
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 3600
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 26
+            runAsGroup: 26
+            fsGroup: 26
+            seccompProfile:
+              type: RuntimeDefault
+          initContainers:
+            - name: dump
+              image: postgres
+              command: ["/bin/bash", "-euc"]
+              args:
+                - |
+                  # Uncompressed: restic compresses, and only then deduplicates
+                  # one day against the next.
+                  pg_dump --format=custom --compress=0 --file="/dump/$PGDATABASE.dump"
+                  pg_restore --list "/dump/$PGDATABASE.dump" | grep -c 'TABLE DATA'
+              env:
+                - name: PGHOST
+                  value: set-by-overlay
+                - name: PGDATABASE
+                  value: set-by-overlay
+                - name: PGUSER
+                  valueFrom:
+                    secretKeyRef:
+                      name: set-by-overlay
+                      key: username
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: set-by-overlay
+                      key: password
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 64Mi
+                limits:
+                  memory: 256Mi
+              securityContext: &hardened
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: dump
+                  mountPath: /dump
+          containers:
+            - name: restic
+              image: restic/restic:0.20.0
+              command: ["/bin/sh", "-euc"]
+              args:
+                - |
+                  # Exit code 10 = no repository yet. Anything else (network,
+                  # password) must fail, not create a second repository.
+                  rc=0; restic cat config >/dev/null || rc=$?
+                  if [ "$rc" = 10 ]; then restic init; elif [ "$rc" != 0 ]; then exit "$rc"; fi
+                  restic unlock
+                  restic backup --host postgres-backup /dump
+                  restic forget --keep-daily 7 --keep-weekly 4 --prune
+              env:
+                - name: RESTIC_REPOSITORY
+                  value: set-by-overlay
+                - name: RESTIC_CACERT
+                  value: /ca/ca.crt
+                - name: RESTIC_CACHE_DIR
+                  value: /tmp/cache
+              envFrom:
+                - secretRef:
+                    name: postgres-backup
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 64Mi
+                limits:
+                  memory: 512Mi
+              securityContext: *hardened
+              volumeMounts:
+                - name: dump
+                  mountPath: /dump
+                  readOnly: true
+                - name: tmp
+                  mountPath: /tmp
+                - name: ca
+                  mountPath: /ca
+                  readOnly: true
+          volumes:
+            - name: dump
+              emptyDir:
+                sizeLimit: 5Gi
+            - name: tmp
+              emptyDir:
+                sizeLimit: 1Gi
+            - name: ca
+              secret:
+                secretName: postgres-backup
+                items:
+                  - key: ca.crt
+                    path: ca.crt

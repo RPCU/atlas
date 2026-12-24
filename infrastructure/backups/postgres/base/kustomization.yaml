@@ -1,0 +1,6 @@
+# Daily pg_dump -> restic -> Garage. One overlay per CNPG cluster sets the
+# namespace, the image (same as the cluster's: pg_dump must not be older than
+# the server) and the connection.
+resources:
+  - secrets.yaml
+  - cronjob.yaml
