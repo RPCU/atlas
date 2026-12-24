@@ -1,0 +1,10 @@
+# SSO in front of the web UI of Garage (S3 for the backups), which runs on the
+# sunraku VPS, not here (hephaestus nixosModules/garageBackup).
+namespace: garage-ui
+resources:
+  - namespace.yaml
+  - helmrepo.yaml
+  - helmrelease.yaml
+  - secrets.yaml
+  - pushsecret-oidc.yaml
+  - httproute.yaml

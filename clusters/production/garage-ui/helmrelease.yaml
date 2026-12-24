@@ -1,0 +1,68 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: garage-oauth2-proxy
+spec:
+  interval: 1h
+  chart:
+    spec:
+      chart: oauth2-proxy
+      version: 10.7.4
+      sourceRef:
+        kind: HelmRepository
+        name: garage-oauth2-proxy
+  values:
+    config:
+      configFile: |-
+        email_domains = [ "*" ]
+        provider = "oidc"
+        user_id_claim = "sub"
+        provider_display_name = "ZITADEL"
+        # The UI sends its own admin token in Authorization: leave it alone
+        pass_basic_auth = false
+        pass_host_header = false
+        skip_provider_button = true
+        cookie_secure = true
+        upstreams = [
+          "https://garage.rpcu.io:3943"
+        ]
+        redirect_url = "https://garage.production.rpcu.lan/oauth2/callback"
+        oidc_issuer_url = "https://rpcu-gabeck.eu1.zitadel.cloud"
+    extraEnv:
+      - name: OAUTH2_PROXY_CLIENT_ID
+        valueFrom:
+          secretKeyRef:
+            name: garage-oidc
+            key: attribute.client_id
+      - name: OAUTH2_PROXY_CLIENT_SECRET
+        valueFrom:
+          secretKeyRef:
+            name: garage-oidc
+            key: attribute.client_secret
+      - name: OAUTH2_PROXY_COOKIE_SECRET
+        valueFrom:
+          secretKeyRef:
+            name: garage-oauth2-proxy-secrets
+            key: cookie-secret
+      - name: SSL_CERT_DIR
+        value: /etc/ssl/certs:/garage-ca
+    extraVolumes:
+      - name: garage-ca
+        secret:
+          secretName: garage-ca
+    extraVolumeMounts:
+      - name: garage-ca
+        mountPath: /garage-ca
+        readOnly: true
+    resources:
+      limits:
+        memory: 64Mi
+      requests:
+        cpu: 5m
+        memory: 16Mi
+    proxyVarsAsSecrets: false
+    replicaCount: 1
+    podDisruptionBudget:
+      enabled: false
+      minAvailable: 1
+    httpScheme: http
