@@ -5,6 +5,8 @@ resources:
   - cert-manager.yaml
   - external-dns.yaml
   - cnpg.yaml
+  - volsync.yaml
+  - backups.yaml
   - crossplane.yaml
   - crossplane-zitadel.yaml
   - crossplane-resources.yaml

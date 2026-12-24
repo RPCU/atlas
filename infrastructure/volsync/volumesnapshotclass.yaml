@@ -1,0 +1,13 @@
+---
+# Point-in-time snapshots of Cinder volumes, for backups: apps keep running and
+# SQLite files stay consistent with their WAL. VolSync deletes each snapshot
+# once it is copied.
+apiVersion: snapshot.storage.k8s.io/v1
+kind: VolumeSnapshotClass
+metadata:
+  name: csi-cinder-snapclass
+driver: cinder.csi.openstack.org
+deletionPolicy: Delete
+parameters:
+  # Cinder refuses to snapshot an attached volume without it.
+  force-create: "true"
