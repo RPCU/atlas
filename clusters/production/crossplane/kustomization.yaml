@@ -26,4 +26,5 @@ resources:
   - oidc-airtrail.yaml
   - oidc-omnibus.yaml
   - oidc-komga.yaml
+  - oidc-garage.yaml
   - oidc-openchoreo-thunderid.yaml
