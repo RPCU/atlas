@@ -1,0 +1,42 @@
+namespace: dawarich
+resources:
+  - ../base
+images:
+  # Same MAJOR version as the running cluster or newer (kubectl get cluster -A)
+  - name: postgres
+    newName: ghcr.io/cloudnative-pg/postgis
+    newTag: 17.12-3.7.0-standard-trixie
+patches:
+  - patch: |
+      apiVersion: batch/v1
+      kind: CronJob
+      metadata:
+        name: postgres-backup
+      spec:
+        schedule: '10 2 * * *'
+        jobTemplate:
+          spec:
+            template:
+              spec:
+                initContainers:
+                  - name: dump
+                    env:
+                      - name: PGHOST
+                        value: dawarich-postgres-rw
+                      - name: PGDATABASE
+                        value: dawarich_production
+                      - name: PGUSER
+                        valueFrom:
+                          secretKeyRef:
+                            name: dawarich-db
+                            key: username
+                      - name: PGPASSWORD
+                        valueFrom:
+                          secretKeyRef:
+                            name: dawarich-db
+                            key: password
+                containers:
+                  - name: restic
+                    env:
+                      - name: RESTIC_REPOSITORY
+                        value: s3:https://garage.rpcu.io:3943/rpcu-backups/postgres-dawarich
