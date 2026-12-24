@@ -1,0 +1,7 @@
+<%# atlas: replaces the image's app/views/application/_favicon.html.erb, which every layout renders in its head after the stylesheets. %>
+<link rel="stylesheet" href="/rpcu/rpcu.css?v=<%= Digest::SHA256.file('/var/app/public/rpcu/rpcu.css').hexdigest.first(12) rescue 0 %>" data-turbo-track="reload">
+<link rel="apple-touch-icon" sizes="180x180" href="/rpcu/touch-icon.png">
+<link rel="icon" type="image/png" sizes="48x48" href="/rpcu/favicon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="msapplication-TileColor" content="#101728">
+<meta name="theme-color" content="#101728">

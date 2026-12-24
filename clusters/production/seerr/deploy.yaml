@@ -45,6 +45,8 @@ spec:
                   fs.writeFileSync('/app/config/settings.json', JSON.stringify(cfg, null, 2));
                 "
               fi
+              # RPCU theme and logos, cosmetic only
+              node /branding/brand.js /branding /app || true
               exec npm start
           resources:
             # 72h Mimir (2026-09-28): mem p95 219Mi / max 222Mi, CPU p95 3m.
@@ -119,7 +121,13 @@ spec:
           volumeMounts:
             - name: config
               mountPath: /app/config
+            - name: branding
+              mountPath: /branding
+              readOnly: true
       volumes:
         - name: config
           persistentVolumeClaim:
             claimName: seerr-config
+        - name: branding
+          configMap:
+            name: seerr-branding

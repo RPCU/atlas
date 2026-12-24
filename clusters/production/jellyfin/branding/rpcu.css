@@ -74,3 +74,9 @@ html #loginPage#loginPage .padded-left.padded-right.padded-bottom-page { backgro
     background: url(rpcu/icon.png) center / contain no-repeat;
   }
 }
+
+/* SSO only: hide the local sign-in (password, 2FA, passkey), keep Zitadel and Quick
+   Connect. Cosmetic: local accounts still work, and so do apps using them. Nothing is
+   hidden while the Zitadel button is missing. Break-glass: open /web/?local */
+html:not([data-local-login]) #loginPage .manualLoginForm:has(#__twofactor_oidc_buttons a) > :not(#__twofactor_oidc_buttons),
+html:not([data-local-login]) #loginPage:has(#__twofactor_oidc_buttons a) .btnForgotPassword { display: none !important; }

@@ -8,3 +8,16 @@ resources:
   - deploy.yaml
   - service.yaml
   - httproute.yaml
+configMapGenerator:
+  # RPCU theme and icons (a change restarts Komga). PNGs are stored as *.img:
+  # Flux source-controller drops *.png from the artifact.
+  - name: komga-branding
+    files:
+      - brand.py=branding/brand.py
+      - rpcu.css=branding/rpcu.css
+      - icon-192.png=branding/icon-192.img
+      - icon-512.png=branding/icon-512.img
+      - maskable-192.png=branding/maskable-192.img
+      - maskable-512.png=branding/maskable-512.img
+      - touch-icon.png=branding/touch-icon.img
+      - favicon.png=branding/favicon.img

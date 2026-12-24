@@ -15,7 +15,7 @@ cp -L "$src/rpcu.css" "$web/rpcu.css"
 # index.html is served no-cache; the hash refreshes the CSS after a change.
 v=$(sha256sum "$web/rpcu.css" | cut -c1-12)
 grep -q 'href="rpcu.css' "$web/index.html" || sed -i \
-  -e "s|</head>|<link href=\"rpcu.css?v=$v\" rel=\"stylesheet\"></head>|" \
+  -e "s|</head>|<link href=\"rpcu.css?v=$v\" rel=\"stylesheet\"><script>/[?\&]local/.test(location.search)\&\&(document.documentElement.dataset.localLogin=1)</script></head>|" \
   -e 's|href="touchicon\.[^"]*"|href="rpcu/touch-icon.png"|' \
   -e 's|href="favicon\.[^"]*"|href="rpcu/favicon.png"|' \
   -e 's|content="touchicon144\.[^"]*"|content="rpcu/touch-icon.png"|' \
