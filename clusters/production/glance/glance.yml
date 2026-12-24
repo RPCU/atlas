@@ -375,6 +375,9 @@ pages:
               - title: Ceph
                 url: https://ceph.rpcu.vpn
                 icon: di:ceph
+              - title: Garage (backups)
+                url: https://garage.production.rpcu.lan
+                icon: di:garage
               - title: Grafana
                 url: https://grafana.mgmt.rpcu.lan
                 icon: di:grafana
