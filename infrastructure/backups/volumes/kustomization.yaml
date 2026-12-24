@@ -1,0 +1,17 @@
+# One file per app volume. One restic repository each: restic locks and prunes
+# them on their own. Start times are 6 minutes apart.
+resources:
+  - seerr.yaml
+  - radarr.yaml
+  - sonarr.yaml
+  - prowlarr.yaml
+  - bazarr.yaml
+  - komga.yaml
+  - omnibus.yaml
+  - qbittorrent.yaml
+  - jellysweep.yaml
+  - ntfy.yaml
+  - airtrail.yaml
+  - sparkyfitness.yaml
+  - dawarich.yaml
+  - jellyfin.yaml

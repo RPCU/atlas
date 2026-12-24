@@ -1,0 +1,52 @@
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: qbittorrent-backup
+  namespace: media
+spec:
+  refreshInterval: "1h"
+  secretStoreRef:
+    name: vault-backend
+    kind: ClusterSecretStore
+  target:
+    name: qbittorrent-backup
+    template:
+      data:
+        RESTIC_REPOSITORY: s3:https://garage.rpcu.io:3943/rpcu-backups/qbittorrent-config
+        RESTIC_PASSWORD: '{{ index . "restic-password" }}'
+        AWS_ACCESS_KEY_ID: '{{ index . "access-key-id" }}'
+        AWS_SECRET_ACCESS_KEY: '{{ index . "secret-access-key" }}'
+        AWS_DEFAULT_REGION: garage
+        ca.crt: '{{ index . "ca.crt" }}'
+  dataFrom:
+    - extract:
+        key: secrets-production/volsync/garage
+---
+apiVersion: volsync.backube/v1alpha1
+kind: ReplicationSource
+metadata:
+  name: qbittorrent-config
+  namespace: media
+spec:
+  sourcePVC: qbittorrent-config
+  trigger:
+    schedule: "57 4 * * *" # UTC
+  restic:
+    repository: qbittorrent-backup
+    customCA:
+      secretName: qbittorrent-backup
+      key: ca.crt
+    copyMethod: Snapshot
+    volumeSnapshotClassName: csi-cinder-snapclass
+    storageClassName: csi-cinder-sc-delete
+    cacheStorageClassName: csi-cinder-sc-delete
+    cacheCapacity: 1Gi
+    pruneIntervalDays: 7
+    retain:
+      daily: 7
+      weekly: 4
+    # The files belong to root, like the app. No extra capabilities.
+    moverSecurityContext:
+      runAsUser: 0
+      runAsGroup: 0

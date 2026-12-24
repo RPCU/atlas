@@ -1,0 +1,53 @@
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: prowlarr-backup
+  namespace: media
+spec:
+  refreshInterval: "1h"
+  secretStoreRef:
+    name: vault-backend
+    kind: ClusterSecretStore
+  target:
+    name: prowlarr-backup
+    template:
+      data:
+        RESTIC_REPOSITORY: s3:https://garage.rpcu.io:3943/rpcu-backups/prowlarr-config
+        RESTIC_PASSWORD: '{{ index . "restic-password" }}'
+        AWS_ACCESS_KEY_ID: '{{ index . "access-key-id" }}'
+        AWS_SECRET_ACCESS_KEY: '{{ index . "secret-access-key" }}'
+        AWS_DEFAULT_REGION: garage
+        ca.crt: '{{ index . "ca.crt" }}'
+  dataFrom:
+    - extract:
+        key: secrets-production/volsync/garage
+---
+apiVersion: volsync.backube/v1alpha1
+kind: ReplicationSource
+metadata:
+  name: prowlarr-config
+  namespace: media
+spec:
+  sourcePVC: prowlarr-config
+  trigger:
+    schedule: "33 4 * * *" # UTC
+  restic:
+    repository: prowlarr-backup
+    customCA:
+      secretName: prowlarr-backup
+      key: ca.crt
+    copyMethod: Snapshot
+    volumeSnapshotClassName: csi-cinder-snapclass
+    storageClassName: csi-cinder-sc-delete
+    cacheStorageClassName: csi-cinder-sc-delete
+    cacheCapacity: 1Gi
+    pruneIntervalDays: 7
+    retain:
+      daily: 7
+      weekly: 4
+    # The app's own user: enough to read every file, no root needed.
+    moverSecurityContext:
+      runAsUser: 1000
+      runAsGroup: 1000
+      fsGroup: 1000

@@ -1,4 +1,0 @@
-namespace: media
-resources:
-  - secrets.yaml
-  - replicationsource.yaml
