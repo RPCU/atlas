@@ -66,8 +66,11 @@ html.preload { background-color: #101728; }
 /* Login: navy card, logo above the "Sign in" title when there is room for it */
 html #loginPage#loginPage .padded-left.padded-right.padded-bottom-page { background: var(--headerColor); }
 @media (min-height: 44em) {
+  /* The card is centered and grows with the sign-in buttons (Zitadel, 2FA, passkey):
+     reserve the logo's room so it is never pushed off the top */
+  html #loginPage#loginPage { padding-top: 7.5em !important; }
   html #loginPage .padded-left.padded-right.padded-bottom-page::before {
-    content: ""; position: absolute; left: 0; right: 0; bottom: calc(100% + 5em); height: 7em;
+    content: ""; position: absolute; left: 0; right: 0; bottom: calc(100% + 4.6em); height: 5.5em;
     background: url(rpcu/icon.png) center / contain no-repeat;
   }
 }
