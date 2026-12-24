@@ -1,0 +1,60 @@
+# Login of volsync-ui (https://volsync.production.rpcu.lan), deployed by
+# OpenChoreo (hestia projects/testing/volsync-ui.yaml, environment `public`).
+# The app itself only lets the `rpcu-admin` group in: it reads the "groups"
+# claim set by the argus-owned groupsClaim action.
+apiVersion: application.zitadel.didactiklabs.io/v1alpha1
+kind: Oidc
+metadata:
+  name: volsync-ui
+spec:
+  forProvider:
+    accessTokenRoleAssertion: true
+    accessTokenType: OIDC_TOKEN_TYPE_BEARER
+    additionalOrigins: []
+    appType: OIDC_APP_TYPE_WEB
+    authMethodType: OIDC_AUTH_METHOD_TYPE_BASIC
+    clockSkew: 0s
+    devMode: false
+    grantTypes:
+      - OIDC_GRANT_TYPE_AUTHORIZATION_CODE
+    idTokenRoleAssertion: true
+    idTokenUserinfoAssertion: true
+    name: volsync-ui
+    orgId: "369994019545117645"
+    postLogoutRedirectUris:
+      - "*"
+    projectId: "370001231734928333" # administration
+    redirectUris:
+      - https://volsync.production.rpcu.lan/auth/callback
+    responseTypes:
+      - OIDC_RESPONSE_TYPE_CODE
+    skipNativeAppSuccessPage: false
+    version: OIDC_VERSION_1_0
+  writeConnectionSecretToRef:
+    name: volsync-ui-oidc
+    namespace: zitadel
+---
+# To Vault, where hestia's SecretReference `volsync-ui` reads it.
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: volsync-ui-oidc
+spec:
+  refreshInterval: 1h
+  secretStoreRefs:
+    - name: vault-backend
+      kind: ClusterSecretStore
+  selector:
+    secret:
+      name: volsync-ui-oidc
+  data:
+    - match:
+        secretKey: attribute.client_id
+        remoteRef:
+          remoteKey: secrets-production/volsync-ui/oidc
+          property: clientId
+    - match:
+        secretKey: attribute.client_secret
+        remoteRef:
+          remoteKey: secrets-production/volsync-ui/oidc
+          property: clientSecret

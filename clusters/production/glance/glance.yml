@@ -375,6 +375,10 @@ pages:
               - title: Ceph
                 url: https://ceph.rpcu.vpn
                 icon: di:ceph
+              - title: Backups (VolSync)
+                url: https://volsync.production.rpcu.lan
+                check-url: https://volsync.production.rpcu.lan/healthz
+                icon: mdi:backup-restore
               - title: Garage (backups)
                 url: https://garage.production.rpcu.lan
                 icon: di:garage
