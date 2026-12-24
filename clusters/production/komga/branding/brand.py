@@ -20,6 +20,12 @@ IMAGES = {
     "maskable-512.png": ["maskable_icon_x512.png", "maskable_icon.png"],
 }
 
+# /login?local shows the password form that rpcu.css hides
+LOCAL_LOGIN = (
+    "<script>if (/[?&]local/.test(location.search)) "
+    "document.documentElement.dataset.localLogin = 1</script>"
+)
+
 shutil.rmtree(pub, ignore_errors=True)
 try:
     with zipfile.ZipFile(jar) as z:
@@ -29,7 +35,7 @@ try:
         raise ValueError("unexpected index.html")
     css = (src / "rpcu.css").read_bytes()
     link = f"/css/rpcu.css?v={hashlib.sha256(css).hexdigest()[:12]}"
-    index = index.replace("</head>", f'<link href="{link}" rel="stylesheet"></head>')
+    index = index.replace("</head>", f'<link href="{link}" rel="stylesheet">{LOCAL_LOGIN}</head>')
     manifest.update(name="RPCU Komga", background_color="#101728", theme_color="#101728")
 
     for d in ("css", "img"):
