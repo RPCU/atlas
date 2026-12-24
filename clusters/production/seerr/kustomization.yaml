@@ -9,3 +9,16 @@ resources:
   - generator.yaml
   - secrets.yaml
   - pushsecret-oidc.yaml
+configMapGenerator:
+  # RPCU theme and icons (a change restarts Seerr). PNGs are stored as *.img:
+  # Flux source-controller drops *.png from the artifact.
+  - name: seerr-branding
+    files:
+      - brand.js=branding/brand.js
+      - banner.png=branding/banner.img
+      - icon-192.png=branding/icon-192.img
+      - icon-512.png=branding/icon-512.img
+      - maskable-192.png=branding/maskable-192.img
+      - maskable-512.png=branding/maskable-512.img
+      - touch-icon.png=branding/touch-icon.img
+      - favicon.png=branding/favicon.img

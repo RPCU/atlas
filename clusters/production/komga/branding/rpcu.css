@@ -1,0 +1,24 @@
+/* RPCU theme for Komga: homepage palette (../../glance/glance.yml `theme`).
+   Vuetify writes its colours to :root custom properties at run time, hence the
+   doubled selectors. The book reader keeps its own (user-chosen) background. */
+:root:root {
+  --v-secondary-base: #9e95e4 !important;
+  --v-accent-base: #43b2e5 !important;
+}
+:root:root:has(.theme--dark.v-application) { --v-primary-base: #43b2e5 !important; }
+:root:root:has(.theme--light.v-application) { --v-primary-base: #2a4984 !important; }
+
+.theme--dark.v-application.v-application { background: #101728; }
+.theme--dark.v-application :is(.v-toolbar:not(.primary, .secondary, .accent), .v-navigation-drawer, .v-footer, .v-tabs > .v-tabs-bar) { background-color: #16203a !important; }
+.theme--dark.v-application :is(.theme--dark.v-card, .theme--dark.v-list, .theme--dark.v-tabs-items, .theme--dark.v-data-table) { background-color: #19243e; }
+.theme--dark.v-application .theme--dark.v-expansion-panels .v-expansion-panel { background-color: #19243e; }
+.theme--dark.v-application .theme--dark.v-text-field--solo > .v-input__control > .v-input__slot { background-color: #101728; }
+.theme--dark.v-application .v-navigation-drawer .theme--dark.v-list { background-color: transparent; }
+.theme--dark.v-application .theme--dark.v-btn--fab.v-btn--has-bg:not(.primary, .secondary, .accent) { background-color: #2a3755; }
+.theme--light.v-application.v-application { background: #edf2f7; }
+
+/* Dark text on the sky-blue buttons: white on it is only 2.4:1 */
+.theme--dark.v-application .v-btn.primary { color: #0b1222; }
+
+/* Logo (an inline background-image) */
+.v-image__image[style*="img/logo."] { background-image: url(../img/rpcu.png) !important; }

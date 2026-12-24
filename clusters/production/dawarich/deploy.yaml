@@ -173,10 +173,45 @@ spec:
               mountPath: /var/app/config/initializers/zz_atlas_wrapped_share_link.rb
               subPath: wrapped_share_link.rb
               readOnly: true
+            # RPCU theme and icons
+            - name: branding
+              mountPath: /var/app/app/views/application/_favicon.html.erb
+              subPath: _favicon.html.erb
+              readOnly: true
+            - name: branding
+              mountPath: /var/app/public/rpcu
+              readOnly: true
+            - name: branding
+              mountPath: /var/app/public/icon-192.png
+              subPath: icon-192.png
+              readOnly: true
+            - name: branding
+              mountPath: /var/app/public/icon-512.png
+              subPath: icon-512.png
+              readOnly: true
+            - name: branding
+              mountPath: /var/app/public/icon-192-maskable.png
+              subPath: maskable-192.png
+              readOnly: true
+            - name: branding
+              mountPath: /var/app/public/icon-512-maskable.png
+              subPath: maskable-512.png
+              readOnly: true
+            - name: branding
+              mountPath: /var/app/public/apple-touch-icon.png
+              subPath: touch-icon.png
+              readOnly: true
+            - name: branding
+              mountPath: /var/app/public/favicon.ico
+              subPath: favicon.png
+              readOnly: true
       volumes:
         - name: patches
           configMap:
             name: dawarich-patches
+        - name: branding
+          configMap:
+            name: dawarich-branding
         - name: storage
           persistentVolumeClaim:
             claimName: dawarich-storage
