@@ -27,4 +27,5 @@ resources:
   - oidc-omnibus.yaml
   - oidc-komga.yaml
   - oidc-garage.yaml
+  - oidc-volsync-ui.yaml
   - oidc-openchoreo-thunderid.yaml
