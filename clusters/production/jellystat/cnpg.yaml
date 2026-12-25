@@ -3,7 +3,8 @@ kind: Cluster
 metadata:
   name: jellystat-postgres
 spec:
-  instances: 1
+  # Two copies on different nodes: losing one promotes the other.
+  instances: 2
   enablePDB: false
   # jellystat expects the DB name "jfstat" (POSTGRES_DB default) with the
   # bootstrap user as owner. Creds come from the ESO-managed jellystat-db secret.
