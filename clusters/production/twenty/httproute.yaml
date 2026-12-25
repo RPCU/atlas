@@ -18,6 +18,11 @@ spec:
         - path:
             type: PathPrefix
             value: /
+      # The default 15s cut the workspace creation (about 20s); imports and AI
+      # chat can take longer.
+      timeouts:
+        request: "600s"
+        backendRequest: "600s"
       backendRefs:
         - name: twenty
           port: 3000
