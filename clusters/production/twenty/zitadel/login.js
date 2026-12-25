@@ -52,15 +52,32 @@ edit(`${dist}/engine/core-modules/auth/strategies/google.auth.strategy.js`, [
   ],
 ]);
 
+// The button's text and logo. Only looks: a miss is reported, not fatal.
 const assets = `${dist}/front/assets`;
-const label = '"Continue with Google"';
-const english = fs
-  .readdirSync(assets)
-  .filter((name) => /^en-.*\.js$/.test(name))
-  .map((name) => path.join(assets, name));
-for (const file of english) {
-  const text = fs.readFileSync(file, "utf8");
-  if (text.includes(label)) edit(file, [[label, '"Continue with Zitadel"']]);
+const logo =
+  "data:image/svg+xml;base64," +
+  fs.readFileSync(`${__dirname}/logo.svg`).toString("base64");
+const looks = {
+  text: [/"Continue with Google"/g, () => '"Continue with Zitadel"'],
+  logo: [
+    // startIcon of the button whose text is message oZyG4C ("Continue with Google")
+    /startIcon:[^,;]*\(0,(\w+)\.jsx\)\(\w+,\{\}\):void 0(?=,onClick:\w+,fullWidth:!0,variant:[^{}]*children:\w+\._\(\{id:"oZyG4C"\}\))/g,
+    (_, jsx) =>
+      `startIcon:(0,${jsx}.jsx)("img",{src:"${logo}",width:16,height:16,alt:""})`,
+  ],
+};
+const done = { text: 0, logo: 0 };
+for (const name of fs.readdirSync(assets)) {
+  if (!/^(en|SignInUp)-.*\.js$/.test(name)) continue;
+  const file = path.join(assets, name);
+  const before = fs.readFileSync(file, "utf8");
+  let after = before;
+  for (const [what, [from, to]] of Object.entries(looks)) {
+    after = after.replace(from, (...match) => {
+      done[what] += 1;
+      return to(...match);
+    });
+  }
+  if (after !== before) fs.writeFileSync(file, after);
 }
-
-console.log("Zitadel login in place");
+console.log("Zitadel login in place, button changes:", JSON.stringify(done));

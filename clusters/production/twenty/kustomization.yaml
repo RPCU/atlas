@@ -15,3 +15,4 @@ configMapGenerator:
   - name: twenty-zitadel
     files:
       - login.js=zitadel/login.js
+      - logo.svg=zitadel/logo.svg
