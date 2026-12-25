@@ -92,9 +92,9 @@ spec:
               value: "https://twenty.rpcu.io/auth/google-apis/get-access-token"
             - name: ZITADEL_ISSUER
               value: "https://rpcu-gabeck.eu1.zitadel.cloud"
-            # Joins the workspace as Admin at login. Others need an invite:
-            # anyone with a GitHub account can get a Zitadel user.
-            - name: ZITADEL_ADMIN_GROUP
+            # Who may create the first account of an empty Twenty (it becomes the
+            # admin). After that, everyone needs an invite.
+            - name: ZITADEL_FIRST_ADMIN_GROUP
               value: public-admin
           startupProbe:
             # Migrations run before the server listens.

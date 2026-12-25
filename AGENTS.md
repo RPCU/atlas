@@ -484,11 +484,9 @@ with `kustomize.toolkit.fluxcd.io/prune: disabled`):
   - `AUTH_PASSWORD_ENABLED=false` alone only hides the form: the API still created
     password accounts, the first one as admin. `login.js` therefore also refuses the six
     password operations in `auth.resolver.js`. Check for new ones on every update.
-  - **Who gets in**: members of `ZITADEL_ADMIN_GROUP` (`public-admin`) join the workspace
-    as Admin at login, plus the server's admin panel (`ensureZitadelAdmin` in `login.js`).
-    Everyone else needs an invite: every new Zitadel user gets `public-user`, and members
-    can read and delete all records. Leaving the group removes nothing: also remove the
-    person in Twenty.
+  - **Who gets in**: by invite only, `public-admin` included (user's choice, 2026-12-25);
+    the user is the only admin. Members can read and delete all records. An empty Twenty
+    makes its first user the admin: `login.js` keeps that to `ZITADEL_FIRST_ADMIN_GROUP`.
   - `cnpg.yaml` - CNPG `Cluster` `twenty-postgres` (2 instances, 5Gi, Postgres 18.7:
     upstream tests with 16).
   - `secrets.yaml` - generated once: `twenty-db` and `twenty-app` (`encryptionKey`; losing
