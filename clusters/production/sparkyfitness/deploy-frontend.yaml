@@ -28,7 +28,7 @@ spec:
               app: sparkyfitness-frontend
       containers:
         - name: frontend
-          image: codewithcj/sparkyfitness:v1.13.2
+          image: codewithcj/sparkyfitness:v1.14.1
           # RPCU theme first, then the image's own entrypoint (it does not run
           # /docker-entrypoint.d).
           command:
