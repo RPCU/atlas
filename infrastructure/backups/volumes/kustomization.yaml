@@ -16,3 +16,4 @@ resources:
   - dawarich.yaml
   - jellyfin.yaml
   - tally.yaml
+  - announce.yaml
