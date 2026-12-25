@@ -6,6 +6,7 @@ spec:
   # Two copies on different nodes: losing one promotes the other.
   instances: 2
   enablePDB: false
+  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-system-trixie
   # jellystat expects the DB name "jfstat" (POSTGRES_DB default) with the
   # bootstrap user as owner. Creds come from the ESO-managed jellystat-db secret.
   bootstrap:

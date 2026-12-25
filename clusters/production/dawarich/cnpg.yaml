@@ -6,8 +6,7 @@ spec:
   # Two copies on different nodes: losing one promotes the other.
   instances: 2
   enablePDB: false
-  # Dawarich needs PostGIS (CNPG's own PostGIS operand image). Not an
-  # `image:` key, so Renovate does not track it: bump by hand.
+  # Dawarich needs PostGIS (CNPG's own PostGIS operand image).
   imageName: ghcr.io/cloudnative-pg/postgis:19.0-3.7.0-standard-trixie
   bootstrap:
     initdb:
