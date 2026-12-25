@@ -8,4 +8,15 @@ resources:
   - pushsecret-oidc.yaml
   - dragonfly.yaml
   - helmrelease.yaml
+  - web.yaml
   - httproute.yaml
+configMapGenerator:
+  # RPCU theme (a change restarts zot-web, not zot). PNGs are stored as *.img:
+  # Flux source-controller drops *.png from the artifact.
+  - name: zot-branding
+    files:
+      - nginx.conf=branding/nginx.conf
+      - rpcu.css=branding/rpcu.css
+      - logo.png=branding/logo.img
+      - favicon.png=branding/favicon.img
+      - touch-icon.png=branding/touch-icon.img
