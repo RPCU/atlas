@@ -1,0 +1,23 @@
+# Internal only (NetBird), native Zitadel OpenID (no oauth2-proxy: Actual needs
+# the identity to map users to budgets). Bank syncs can be slow: 120s timeouts.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: actual
+spec:
+  parentRefs:
+    - name: https
+      namespace: kgateway-system
+  hostnames:
+    - "actual.production.rpcu.lan"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: actual
+          port: 5006
+      timeouts:
+        request: 120s
+        backendRequest: 120s

@@ -1,0 +1,8 @@
+kind: Namespace
+apiVersion: v1
+metadata:
+  name: actual
+  annotations:
+    # Keep the namespace (and the budgets volume) even if the actual dir is
+    # removed from Git, mirroring the other app namespaces.
+    kustomize.toolkit.fluxcd.io/prune: disabled
