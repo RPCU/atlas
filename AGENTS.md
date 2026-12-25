@@ -476,6 +476,8 @@ with `kustomize.toolkit.fluxcd.io/prune: disabled`):
     user), probes on `/health`, 20m/192Mi, limit 768Mi. **No HA possible**: state is
     SQLite + budget blobs on one RWO volume. Every client also keeps a full copy of
     its budgets, which can be re-uploaded if the server loses them.
+    `enableServiceLinks: false` is required: the Service `actual` would inject
+    `ACTUAL_PORT=tcp://...`, which Actual reads as its port (crash at start).
   - **OpenID only**: `ACTUAL_LOGIN_METHOD`/`ACTUAL_ALLOWED_LOGIN_METHODS=openid` +
     `ACTUAL_OPENID_ENFORCE=true` (no password and no `x-actual-password` header
     login; API scripts need an API key). The server configures OpenID from the env
