@@ -40,7 +40,7 @@ spec:
             - name: branding-web
               mountPath: /work
         - name: branding
-          image: python:3.13-alpine
+          image: python:3.15-alpine
           command: ["sh", "-c"]
           args:
             - python3 /branding/brand.py /work/application.jar /branding /work/web || true; rm -f /work/application.jar

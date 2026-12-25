@@ -106,7 +106,7 @@ spec:
         # Read-only JSON feed of upcoming deletions for the Glance dashboard
         # (home.rpcu.io). Reads a copy of the SQLite DB; never writes the PVC.
         - name: feed
-          image: python:3.13-alpine
+          image: python:3.15-alpine
           command: ["python3", "-I", "/feed/deletions_feed.py"]
           env:
             - name: JELLYSWEEP_DB
