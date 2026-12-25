@@ -224,7 +224,7 @@ spec:
             limits:
               memory: 96Mi
         - name: redis
-          image: redis:7-alpine
+          image: redis:8-alpine
           # Job queue only, nothing worth persisting.
           args: ["--bind", "127.0.0.1", "--save", "", "--appendonly", "no"]
           volumeMounts:
