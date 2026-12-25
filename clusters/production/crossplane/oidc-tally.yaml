@@ -1,0 +1,61 @@
+# Login of tally (https://tally.production.rpcu.lan), deployed by
+# OpenChoreo (hestia projects/testing/tally.yaml, environment `public`).
+# Anyone with an RPCU account can sign in; the app shows them only their bills.
+# Its admins are the `rpcu-admin` group, read from the "groups" claim set by the
+# argus-owned groupsClaim action.
+apiVersion: application.zitadel.didactiklabs.io/v1alpha1
+kind: Oidc
+metadata:
+  name: tally
+spec:
+  forProvider:
+    accessTokenRoleAssertion: true
+    accessTokenType: OIDC_TOKEN_TYPE_BEARER
+    additionalOrigins: []
+    appType: OIDC_APP_TYPE_WEB
+    authMethodType: OIDC_AUTH_METHOD_TYPE_BASIC
+    clockSkew: 0s
+    devMode: false
+    grantTypes:
+      - OIDC_GRANT_TYPE_AUTHORIZATION_CODE
+    idTokenRoleAssertion: true
+    idTokenUserinfoAssertion: true
+    name: tally
+    orgId: "369994019545117645"
+    postLogoutRedirectUris:
+      - "*"
+    projectId: "370001231734928333" # administration
+    redirectUris:
+      - https://tally.production.rpcu.lan/auth/callback
+    responseTypes:
+      - OIDC_RESPONSE_TYPE_CODE
+    skipNativeAppSuccessPage: false
+    version: OIDC_VERSION_1_0
+  writeConnectionSecretToRef:
+    name: tally-oidc
+    namespace: zitadel
+---
+# To Vault, where hestia's SecretReference `tally` reads it.
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: tally-oidc
+spec:
+  refreshInterval: 1h
+  secretStoreRefs:
+    - name: vault-backend
+      kind: ClusterSecretStore
+  selector:
+    secret:
+      name: tally-oidc
+  data:
+    - match:
+        secretKey: attribute.client_id
+        remoteRef:
+          remoteKey: secrets-production/tally/oidc
+          property: clientId
+    - match:
+        secretKey: attribute.client_secret
+        remoteRef:
+          remoteKey: secrets-production/tally/oidc
+          property: clientSecret
