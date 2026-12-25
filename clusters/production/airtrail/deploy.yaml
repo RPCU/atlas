@@ -106,7 +106,49 @@ spec:
           volumeMounts:
             - name: uploads
               mountPath: /app/uploads
+        # RPCU theme: serves the web pages with branding/rpcu.css linked in.
+        - name: branding
+          image: nginxinc/nginx-unprivileged:1.31-alpine
+          command: ["nginx", "-c", "/branding/nginx.conf", "-g", "daemon off;"]
+          securityContext:
+            runAsUser: 101
+            runAsGroup: 101
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              memory: 16Mi
+              cpu: 5m
+            limits:
+              memory: 64Mi
+          ports:
+            - name: web
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /rpcu/healthz
+              port: web
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /rpcu/healthz
+              port: web
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 5
+          volumeMounts:
+            - name: branding
+              mountPath: /branding
+            - name: branding-tmp
+              mountPath: /tmp
       volumes:
+        - name: branding
+          configMap:
+            name: airtrail-branding
+        - name: branding-tmp
+          emptyDir: {}
         - name: uploads
           persistentVolumeClaim:
             claimName: airtrail-uploads

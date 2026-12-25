@@ -1,0 +1,60 @@
+/* RPCU theme for AirTrail: palette of the homepage (../../glance/glance.yml `theme`).
+   Only the app's own colour variables are changed. */
+:root:root {
+  --background: hsl(212 40% 95%);
+  --foreground: hsl(220 40% 17%);
+  --card: hsl(0 0% 100%);
+  --popover: hsl(0 0% 100%);
+  --primary: hsl(219 52% 34%);
+  --primary-foreground: hsl(0 0% 100%);
+  --secondary: hsl(212 38% 91%);
+  --muted: hsl(212 38% 92%);
+  --muted-foreground: hsl(218 18% 40%);
+  --accent: hsl(212 38% 90%);
+  --destructive: hsl(352 70% 42%);
+  --destructive-foreground: hsl(0 0% 100%);
+  --border: hsl(214 28% 84%);
+  --input: hsl(214 28% 80%);
+  --ring: hsl(219 52% 34%);
+  --card-foreground: hsl(220 40% 17%);
+  --popover-foreground: hsl(220 40% 17%);
+  --secondary-foreground: hsl(220 40% 17%);
+  --accent-foreground: hsl(220 40% 17%);
+  --hover: hsl(212 38% 92%);
+  --card-hover: hsl(212 44% 97.5%);
+}
+:root:root.dark {
+  --background: hsl(222 44% 11%);
+  --foreground: hsl(215 35% 90%);
+  --card: hsl(222 40% 16.5%);
+  --popover: hsl(222 40% 16.5%);
+  --primary: hsl(199 76% 58%);
+  --primary-foreground: hsl(222 50% 9%);
+  --secondary: hsl(222 36% 21%);
+  --muted: hsl(222 36% 21%);
+  --muted-foreground: hsl(217 20% 68%);
+  --accent: hsl(222 36% 24%);
+  --destructive: hsl(352 70% 45%);
+  --destructive-foreground: hsl(0 0% 100%);
+  --border: hsl(222 30% 26%);
+  --input: hsl(222 30% 28%);
+  --ring: hsl(199 76% 58%);
+  --card-foreground: hsl(215 35% 90%);
+  --popover-foreground: hsl(215 35% 90%);
+  --secondary-foreground: hsl(215 35% 90%);
+  --accent-foreground: hsl(215 35% 90%);
+  --hover: hsl(222 36% 24%);
+  --card-hover: hsl(222 38% 19%);
+}
+
+/* Upstream paints the main buttons in the text colour in dark mode */
+:root.dark .bg-primary.dark\:bg-foreground { background-color: var(--primary); }
+
+/* Logo above the title of the login page, which has none */
+.grid.text-center:has(> h1.text-3xl)::before {
+  content: "";
+  width: 88px;
+  height: 88px;
+  margin: 0 auto 8px;
+  background: url("/icon-192.png") center / contain no-repeat;
+}

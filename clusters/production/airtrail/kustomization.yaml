@@ -10,3 +10,15 @@ resources:
   - deploy.yaml
   - service.yaml
   - httproute.yaml
+configMapGenerator:
+  # RPCU theme and icons (a change restarts AirTrail). PNGs are stored as *.img:
+  # Flux source-controller drops *.png from the artifact.
+  - name: airtrail-branding
+    files:
+      - nginx.conf=branding/nginx.conf
+      - rpcu.css=branding/rpcu.css
+      - favicon.png=branding/favicon.img
+      - icon-192.png=branding/icon-192.img
+      - icon-512.png=branding/icon-512.img
+      - icon-512-maskable.png=branding/maskable-512.img
+      - apple-touch-icon.png=branding/touch-icon.img

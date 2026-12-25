@@ -19,6 +19,10 @@ spec:
       containers:
         - name: frontend
           image: codewithcj/sparkyfitness:v1.13.2
+          # RPCU theme first, then the image's own entrypoint (it does not run
+          # /docker-entrypoint.d).
+          command:
+            ["sh", "-c", "sh /branding/apply.sh; exec /docker-entrypoint.sh"]
           resources:
             requests:
               memory: 32Mi
@@ -51,3 +55,10 @@ spec:
             periodSeconds: 20
             timeoutSeconds: 10
             failureThreshold: 5
+          volumeMounts:
+            - name: branding
+              mountPath: /branding
+      volumes:
+        - name: branding
+          configMap:
+            name: sparkyfitness-branding
