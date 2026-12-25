@@ -1,4 +1,5 @@
 resources:
+  - policy.yaml
   - dawarich
   - airtrail
   - sparkyfitness

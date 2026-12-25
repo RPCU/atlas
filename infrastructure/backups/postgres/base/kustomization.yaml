@@ -4,3 +4,8 @@
 resources:
   - secrets.yaml
   - cronjob.yaml
+  - restore.yaml
+configMapGenerator:
+  - name: postgres-restore
+    files:
+      - restore.sh

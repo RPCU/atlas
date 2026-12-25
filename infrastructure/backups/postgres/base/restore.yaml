@@ -1,0 +1,159 @@
+---
+# Template of the restore job, never scheduled. volsync-ui starts it with the
+# backup's ID in the annotation `volsync-ui.rpcu.io/snapshot`; policy.yaml makes
+# sure it can start nothing else.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: postgres-restore
+spec:
+  schedule: "0 0 1 1 *"
+  suspend: true
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0 # someone decides whether to try again
+      activeDeadlineSeconds: 3600
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 26
+            runAsGroup: 26
+            fsGroup: 26
+            seccompProfile:
+              type: RuntimeDefault
+          initContainers:
+            # 1. The backup to restore, first: nothing starts if it is unreadable
+            - name: fetch
+              image: restic/restic:0.20.0
+              command: ["/bin/sh", "-euc"]
+              args:
+                - |
+                  echo "$SNAPSHOT" | grep -qxE '[0-9a-f]{64}'
+                  restic dump --no-lock "$SNAPSHOT" "/dump/$PGDATABASE.dump" >/restore/db.dump
+                  test -s /restore/db.dump
+              env:
+                - name: SNAPSHOT
+                  valueFrom:
+                    fieldRef:
+                      fieldPath: metadata.annotations['volsync-ui.rpcu.io/snapshot']
+                - &database
+                  name: PGDATABASE
+                  value: set-by-overlay
+                - &repository
+                  name: RESTIC_REPOSITORY
+                  value: set-by-overlay
+                - &cacert
+                  name: RESTIC_CACERT
+                  value: /ca/ca.crt
+                - &cache
+                  name: RESTIC_CACHE_DIR
+                  value: /tmp/cache
+              envFrom: &credentials
+                - secretRef:
+                    name: postgres-backup
+              resources: &resources
+                requests:
+                  cpu: 10m
+                  memory: 64Mi
+                limits:
+                  memory: 512Mi
+              securityContext: &hardened
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              terminationMessagePolicy: FallbackToLogsOnError
+              volumeMounts:
+                - name: work
+                  mountPath: /restore
+                  subPath: restore
+                - &tmp
+                  name: tmp
+                  mountPath: /tmp
+                - &ca
+                  name: ca
+                  mountPath: /ca
+                  readOnly: true
+            # 2. The way back: the database as it is now
+            - name: dump-current
+              image: postgres
+              command: ["/bin/bash", "-euc"]
+              args:
+                - pg_dump --format=custom --compress=0 --file="/dump/$PGDATABASE.dump"
+              env: &connection
+                - name: PGHOST
+                  value: set-by-overlay
+                - *database
+                - name: PGUSER
+                  valueFrom:
+                    secretKeyRef:
+                      name: set-by-overlay
+                      key: username
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: set-by-overlay
+                      key: password
+              resources: *resources
+              securityContext: *hardened
+              terminationMessagePolicy: FallbackToLogsOnError
+              volumeMounts:
+                - &current
+                  name: work
+                  mountPath: /dump
+                  subPath: current
+            - name: save-current
+              image: restic/restic:0.20.0
+              command: ["/bin/sh", "-euc"]
+              args:
+                - restic backup --retry-lock 5m --host before-restore /dump
+              env:
+                - *repository
+                - *cacert
+                - *cache
+              envFrom: *credentials
+              resources: *resources
+              securityContext: *hardened
+              terminationMessagePolicy: FallbackToLogsOnError
+              volumeMounts:
+                - *current
+                - *tmp
+                - *ca
+          containers:
+            # 3. The restore
+            - name: restore
+              image: postgres
+              command: ["/bin/bash", "/script/restore.sh"]
+              env: *connection
+              resources: *resources
+              securityContext: *hardened
+              terminationMessagePolicy: FallbackToLogsOnError
+              volumeMounts:
+                - name: work
+                  mountPath: /restore
+                  subPath: restore
+                - name: script
+                  mountPath: /script
+                  readOnly: true
+          volumes:
+            - name: work
+              emptyDir:
+                sizeLimit: 10Gi
+            - name: tmp
+              emptyDir:
+                sizeLimit: 1Gi
+            - name: script
+              configMap:
+                name: postgres-restore
+            - name: ca
+              secret:
+                secretName: postgres-backup
+                items:
+                  - key: ca.crt
+                    path: ca.crt
