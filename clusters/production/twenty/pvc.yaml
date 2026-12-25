@@ -1,0 +1,11 @@
+# Uploaded files, and the job queue's snapshot, as subPaths of one volume.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: twenty-data
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi

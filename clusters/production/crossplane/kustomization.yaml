@@ -24,6 +24,7 @@ resources:
   - oidc-sparkyfitness.yaml
   - oidc-dawarich.yaml
   - oidc-airtrail.yaml
+  - oidc-twenty.yaml
   - oidc-omnibus.yaml
   - oidc-komga.yaml
   - oidc-garage.yaml

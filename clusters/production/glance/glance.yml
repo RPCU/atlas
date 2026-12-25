@@ -228,6 +228,9 @@ pages:
               - title: AirTrail
                 url: https://airtrail.rpcu.io
                 icon: mdi:airplane
+              - title: Twenty
+                url: https://twenty.rpcu.io
+                icon: mdi:handshake
               - title: ntfy
                 url: https://ntfy.rpcu.io
                 icon: di:ntfy

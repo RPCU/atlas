@@ -1,0 +1,96 @@
+namespace: twenty
+resources:
+  - ../base
+images:
+  # Same MAJOR version as the running cluster or newer (kubectl get cluster -A)
+  - name: postgres
+    newName: ghcr.io/cloudnative-pg/postgresql
+    newTag: 18.7-system-trixie
+patches:
+  - patch: |
+      apiVersion: batch/v1
+      kind: CronJob
+      metadata:
+        name: postgres-backup
+      spec:
+        schedule: '50 2 * * *'
+        jobTemplate:
+          spec:
+            template:
+              spec:
+                initContainers:
+                  - name: dump
+                    env:
+                      - name: PGHOST
+                        value: twenty-postgres-rw
+                      - name: PGDATABASE
+                        value: twenty
+                      - name: PGUSER
+                        valueFrom:
+                          secretKeyRef:
+                            name: twenty-db
+                            key: username
+                      - name: PGPASSWORD
+                        valueFrom:
+                          secretKeyRef:
+                            name: twenty-db
+                            key: password
+                containers:
+                  - name: restic
+                    env:
+                      - name: RESTIC_REPOSITORY
+                        value: s3:https://garage.rpcu.io:3943/rpcu-backups/postgres-twenty
+  - patch: |
+      apiVersion: batch/v1
+      kind: CronJob
+      metadata:
+        name: postgres-restore
+      spec:
+        jobTemplate:
+          spec:
+            template:
+              spec:
+                initContainers:
+                  - name: fetch
+                    env:
+                      - name: PGDATABASE
+                        value: twenty
+                      - name: RESTIC_REPOSITORY
+                        value: s3:https://garage.rpcu.io:3943/rpcu-backups/postgres-twenty
+                  - name: dump-current
+                    env:
+                      - name: PGHOST
+                        value: twenty-postgres-rw
+                      - name: PGDATABASE
+                        value: twenty
+                      - name: PGUSER
+                        valueFrom:
+                          secretKeyRef:
+                            name: twenty-db
+                            key: username
+                      - name: PGPASSWORD
+                        valueFrom:
+                          secretKeyRef:
+                            name: twenty-db
+                            key: password
+                  - name: save-current
+                    env:
+                      - name: RESTIC_REPOSITORY
+                        value: s3:https://garage.rpcu.io:3943/rpcu-backups/postgres-twenty
+                containers:
+                  - name: restore
+                    env:
+                      - name: PGHOST
+                        value: twenty-postgres-rw
+                      - name: PGDATABASE
+                        value: twenty
+                      - name: PGUSER
+                        valueFrom:
+                          secretKeyRef:
+                            name: twenty-db
+                            key: username
+                      - name: PGPASSWORD
+                        valueFrom:
+                          secretKeyRef:
+                            name: twenty-db
+                            key: password

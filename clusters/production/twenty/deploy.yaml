@@ -1,0 +1,185 @@
+# Twenty's web server and its background worker, plus their Redis job queue, in
+# one pod: the first two share the uploaded files on an RWO volume.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: twenty
+  labels:
+    app: twenty
+spec:
+  # Single replica on an RWO volume: a surge pod on another node could never
+  # attach it.
+  strategy:
+    type: Recreate
+  replicas: 1
+  selector:
+    matchLabels:
+      app: twenty
+  template:
+    metadata:
+      labels:
+        app: twenty
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 120
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: server
+          image: twentycrm/twenty:v2.75.0
+          command: ["/bin/sh", "-c"]
+          args:
+            - node /zitadel/login.js && exec /app/entrypoint.sh node dist/main
+          securityContext: &hardened
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              memory: 768Mi
+              cpu: 100m
+            limits:
+              memory: 2Gi
+          ports:
+            - name: http
+              containerPort: 3000
+          env: &env
+            - name: SERVER_URL
+              value: "https://twenty.rpcu.io"
+            - name: PG_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: twenty-db
+                  key: dbUrl
+            - name: REDIS_URL
+              value: "redis://localhost:6379"
+            - name: ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: twenty-app
+                  key: encryptionKey
+            - name: STORAGE_TYPE
+              value: local
+            - name: TELEMETRY_ENABLED
+              value: "false"
+            # Settings come from Git only, not from the admin panel.
+            - name: IS_CONFIG_VARIABLES_IN_DB_ENABLED
+              value: "false"
+            # --- Login: Zitadel only (zitadel/login.js) ---
+            - name: AUTH_PASSWORD_ENABLED
+              value: "false"
+            - name: AUTH_GOOGLE_ENABLED
+              value: "true"
+            - name: AUTH_GOOGLE_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: twenty-oidc
+                  key: attribute.client_id
+            - name: AUTH_GOOGLE_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: twenty-oidc
+                  key: attribute.client_secret
+            - name: AUTH_GOOGLE_CALLBACK_URL
+              value: "https://twenty.rpcu.io/auth/google/redirect"
+            - name: AUTH_GOOGLE_APIS_CALLBACK_URL
+              value: "https://twenty.rpcu.io/auth/google-apis/get-access-token"
+            - name: ZITADEL_ISSUER
+              value: "https://rpcu-gabeck.eu1.zitadel.cloud"
+            # Anyone with a GitHub account can get a Zitadel user, and Twenty's
+            # first user becomes its admin. Remove this once that admin exists:
+            # from then on Twenty only lets invited people in.
+            - name: ZITADEL_REQUIRED_GROUP
+              value: rpcu-admin
+          startupProbe:
+            # Migrations run before the server listens.
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 90
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 5
+          volumeMounts:
+            - name: data
+              mountPath: /app/packages/twenty-server/.local-storage
+              subPath: files
+            - name: zitadel
+              mountPath: /zitadel
+        - name: worker
+          image: twentycrm/twenty:v2.75.0
+          # Starts once the server is up, so after its database migrations.
+          command: ["/bin/sh", "-c"]
+          args:
+            - until curl -fs -o /dev/null localhost:3000/healthz; do sleep 5; done; exec yarn worker:prod
+          securityContext: *hardened
+          resources:
+            requests:
+              memory: 512Mi
+              cpu: 50m
+            limits:
+              memory: 1536Mi
+          env: *env
+          volumeMounts:
+            - name: data
+              mountPath: /app/packages/twenty-server/.local-storage
+              subPath: files
+        # Job queue and cache. Never evicts: that would drop queued jobs.
+        - name: redis
+          image: redis:8.12.2-alpine
+          args:
+            - redis-server
+            - --save
+            - "3600 1"
+            - --maxmemory
+            - 384mb
+            - --maxmemory-policy
+            - noeviction
+            - --bind
+            - 127.0.0.1
+          securityContext: *hardened
+          resources:
+            requests:
+              memory: 64Mi
+              cpu: 10m
+            limits:
+              memory: 512Mi
+          readinessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            periodSeconds: 10
+          livenessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            periodSeconds: 20
+            failureThreshold: 5
+          volumeMounts:
+            - name: data
+              mountPath: /data
+              subPath: redis
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: twenty-data
+        - name: zitadel
+          configMap:
+            name: twenty-zitadel

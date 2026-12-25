@@ -2,5 +2,6 @@ resources:
   - policy.yaml
   - dawarich
   - airtrail
+  - twenty
   - sparkyfitness
   - jellystat
