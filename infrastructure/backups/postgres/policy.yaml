@@ -1,0 +1,60 @@
+# volsync-ui may create Jobs, which alone would let it run anything with any
+# Secret of a namespace. This limits it to exact copies of the two CronJobs
+# defined here, `postgres-backup` and `postgres-restore`; it only chooses the
+# backup to restore. Applies to every app of OpenChoreo's namespaces.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: volsync-ui-jobs
+spec:
+  failurePolicy: Fail
+  paramKind:
+    apiVersion: batch/v1
+    kind: CronJob
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["batch"]
+        apiVersions: ["*"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["jobs"]
+  matchConditions:
+    - name: openchoreo-apps
+      expression: request.userInfo.username.startsWith('system:serviceaccount:dp-')
+  variables:
+    - name: from
+      expression: "object.metadata.?labels['volsync-ui.rpcu.io/from'].orValue('')"
+    - name: annotations
+      expression: "object.spec.template.metadata.?annotations.orValue({})"
+  validations:
+    - expression: request.operation == 'CREATE'
+      message: Jobs can't be changed.
+    - expression: variables.from in ['postgres-backup', 'postgres-restore']
+      message: Only postgres-backup and postgres-restore can be started.
+    # One binding per CronJob: each checks its own and lets the other's pass.
+    - expression: variables.from != params.metadata.name || object.spec.template.spec == params.spec.jobTemplate.spec.template.spec
+      message: The Job differs from its CronJob.
+    - expression: >-
+        variables.annotations.all(k, k == 'volsync-ui.rpcu.io/snapshot' && variables.annotations[k].matches('^[0-9a-f]{64}$'))
+      message: The only setting is the backup's ID.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: volsync-ui-jobs-backup
+spec:
+  policyName: volsync-ui-jobs
+  validationActions: ["Deny"]
+  paramRef:
+    name: postgres-backup
+    parameterNotFoundAction: Deny
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: volsync-ui-jobs-restore
+spec:
+  policyName: volsync-ui-jobs
+  validationActions: ["Deny"]
+  paramRef:
+    name: postgres-restore
+    parameterNotFoundAction: Deny

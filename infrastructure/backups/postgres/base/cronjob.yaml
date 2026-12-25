@@ -75,7 +75,9 @@ spec:
                   if [ "$rc" = 10 ]; then restic init; elif [ "$rc" != 0 ]; then exit "$rc"; fi
                   restic unlock
                   restic backup --host postgres-backup /dump
-                  restic forget --keep-daily 7 --keep-weekly 4 --prune
+                  # Only this job's own backups: the ones kept or made before a
+                  # restore (other hosts) stay until deleted in volsync-ui.
+                  restic forget --host postgres-backup --keep-daily 7 --keep-weekly 4 --prune
               env:
                 - name: RESTIC_REPOSITORY
                   value: set-by-overlay

@@ -40,3 +40,57 @@ patches:
                     env:
                       - name: RESTIC_REPOSITORY
                         value: s3:https://garage.rpcu.io:3943/rpcu-backups/postgres-sparkyfitness
+  - patch: |
+      apiVersion: batch/v1
+      kind: CronJob
+      metadata:
+        name: postgres-restore
+      spec:
+        jobTemplate:
+          spec:
+            template:
+              spec:
+                initContainers:
+                  - name: fetch
+                    env:
+                      - name: PGDATABASE
+                        value: sparkyfitness_db
+                      - name: RESTIC_REPOSITORY
+                        value: s3:https://garage.rpcu.io:3943/rpcu-backups/postgres-sparkyfitness
+                  - name: dump-current
+                    env:
+                      - name: PGHOST
+                        value: sparkyfitness-postgres-rw
+                      - name: PGDATABASE
+                        value: sparkyfitness_db
+                      - name: PGUSER
+                        valueFrom:
+                          secretKeyRef:
+                            name: sparkyfitness-db
+                            key: username
+                      - name: PGPASSWORD
+                        valueFrom:
+                          secretKeyRef:
+                            name: sparkyfitness-db
+                            key: password
+                  - name: save-current
+                    env:
+                      - name: RESTIC_REPOSITORY
+                        value: s3:https://garage.rpcu.io:3943/rpcu-backups/postgres-sparkyfitness
+                containers:
+                  - name: restore
+                    env:
+                      - name: PGHOST
+                        value: sparkyfitness-postgres-rw
+                      - name: PGDATABASE
+                        value: sparkyfitness_db
+                      - name: PGUSER
+                        valueFrom:
+                          secretKeyRef:
+                            name: sparkyfitness-db
+                            key: username
+                      - name: PGPASSWORD
+                        valueFrom:
+                          secretKeyRef:
+                            name: sparkyfitness-db
+                            key: password
