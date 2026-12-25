@@ -168,11 +168,6 @@ spec:
             - name: storage
               mountPath: /var/app/tmp/imports/watched
               subPath: watched
-            # atlas patch: Wrapped shares this instance's link, not dawarich.app
-            - name: patches
-              mountPath: /var/app/config/initializers/zz_atlas_wrapped_share_link.rb
-              subPath: wrapped_share_link.rb
-              readOnly: true
             # RPCU theme and icons. Never mount over files in public/ itself: the
             # entrypoint copies the image's assets there and exits if one is read-only.
             - name: branding
@@ -183,9 +178,6 @@ spec:
               mountPath: /var/app/public/rpcu
               readOnly: true
       volumes:
-        - name: patches
-          configMap:
-            name: dawarich-patches
         - name: branding
           configMap:
             name: dawarich-branding

@@ -430,12 +430,6 @@ with `kustomize.toolkit.fluxcd.io/prune: disabled`):
       Idempotent; `DRY_RUN=1` prints the plan. Run now:
       `kubectl -n dawarich create job --from=cronjob/dawarich-flight-arcs flight-arcs-manual`.
   - OIDC: `crossplane/oidc-dawarich.yaml`.
-  - `patches/wrapped_share_link.rb` (ConfigMap `dawarich-patches`, mounted as
-    `config/initializers/zz_atlas_wrapped_share_link.rb`): self-hosted Wrapped shares this
-    instance's public page (`/shared/digest/<uuid>`) instead of the dawarich.app link and
-    shows the "Public link" switch. It rewrites the image's own share partials at boot and
-    logs `atlas patch: ... changed upstream` if a substitution no longer matches: check the
-    web logs and the Wrapped share panel on every Dawarich upgrade.
 
 **Flight log** (in namespace `airtrail`; declared in `airtrail/namespace.yaml`
 with `kustomize.toolkit.fluxcd.io/prune: disabled`):
