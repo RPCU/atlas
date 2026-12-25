@@ -3,7 +3,8 @@ kind: Deployment
 metadata:
   name: glance
 spec:
-  replicas: 1
+  # Two copies, on different nodes when possible.
+  replicas: 2
   selector:
     matchLabels:
       app: glance
@@ -16,6 +17,13 @@ spec:
         runAsNonRoot: true
         runAsUser: 1000
         runAsGroup: 1000
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: glance
       containers:
         - name: glance
           image: glanceapp/glance:v0.8.8
