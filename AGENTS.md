@@ -485,10 +485,10 @@ with `kustomize.toolkit.fluxcd.io/prune: disabled`):
   - `AUTH_PASSWORD_ENABLED=false` alone only hides the form: the API still created
     password accounts, the first one as admin. `login.js` therefore also refuses the six
     password operations in `auth.resolver.js`. Check for new ones on every update.
-  - **Who gets in**: members of `ZITADEL_ADMIN_GROUP` (`rpcu-admin`) join the workspace as
-    Admin at login, plus the server's admin panel (`ensureZitadelAdmin` in `login.js`).
-    Everyone else needs an invite; members can read and delete all records. Leaving the
-    group removes nothing: also remove the person in Twenty.
+  - **Who gets in**: people in `ZITADEL_GROUP` (`rpcu-admin`) join the workspace at login
+    without an invite, with its default role (Member), not as admins (`joinWorkspace` in
+    `login.js`). Everyone else needs an invite. Members can read and delete all records.
+    Leaving the group removes nothing: also remove the person in Twenty.
   - `cnpg.yaml` - CNPG `Cluster` `twenty-postgres` (2 instances, 5Gi, Postgres 18.7:
     upstream tests with 16).
   - `secrets.yaml` - generated once: `twenty-db` and `twenty-app` (`encryptionKey`; losing
