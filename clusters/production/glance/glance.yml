@@ -379,6 +379,10 @@ pages:
                 url: https://volsync.production.rpcu.lan
                 check-url: https://volsync.production.rpcu.lan/healthz
                 icon: mdi:backup-restore
+              - title: Tally (shared bills)
+                url: https://tally.production.rpcu.lan
+                check-url: https://tally.production.rpcu.lan/healthz
+                icon: mdi:receipt-text-check
               - title: Garage (backups)
                 url: https://garage.production.rpcu.lan
                 icon: di:garage
