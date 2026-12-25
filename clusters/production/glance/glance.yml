@@ -73,6 +73,18 @@ document:
       .kofi-note { display: block; margin-top: 8px; }
       @keyframes kofi-steam { 0% { transform: translateY(6px); opacity: 0; } 40% { opacity: .55; }
         100% { transform: translateY(-8px); opacity: 0; } }
+      /* Announcements (RPCU tab, top): no box when there is nothing to say, or no answer */
+      .rpcu-announce:not(:has(.announce)) { display: none; }
+      .announce { --tone: var(--color-primary); display: block; padding: 14px 18px; border-radius: var(--border-radius);
+        color: var(--color-text-base); border: 1px solid color-mix(in srgb, var(--tone) 45%, transparent); border-left-width: 4px;
+        background: color-mix(in srgb, var(--tone) 12%, var(--color-widget-background)); overflow-wrap: anywhere; }
+      .announce + .announce { margin-top: 10px; }
+      .announce-maintenance { --tone: #f3b34c; }
+      .announce-outage { --tone: var(--color-negative); }
+      .announce-title { display: block; font-weight: 700; color: var(--tone); }
+      .announce-body { display: block; margin-top: 4px; line-height: 1.5; white-space: pre-line; }
+      .announce-when { display: block; margin-top: 6px; }
+      a.announce:hover, a.announce:focus-visible { border-color: var(--tone); }
       @media (prefers-reduced-motion: reduce) {
         .kofi, .kofi-btn { transition: none; } .kofi:hover, .kofi:focus-visible { transform: none; }
         .kofi-bowl i { animation: none; opacity: .3; } }
@@ -135,6 +147,23 @@ pages:
   - name: RPCU
     width: slim
     center-vertically: true
+    # Written by admins on https://announce.production.rpcu.lan (repo
+    # RPCU/announce, deployed by hestia). Hidden while there is no message.
+    head-widgets:
+      - type: custom-api
+        hide-header: true
+        frameless: true
+        css-class: rpcu-announce
+        cache: 30s
+        url: https://announce.production.rpcu.lan/feed
+        template: |
+          {{ range .JSON.Array "messages" }}
+            {{ if .String "link" }}<a class="announce announce-{{ .String "kind" }}" href="{{ .String "link" }}" target="_blank" rel="noopener noreferrer">{{ else }}<div class="announce announce-{{ .String "kind" }}">{{ end }}
+              <span class="announce-title size-h3">{{ .String "title" }}</span>
+              {{ if .String "body" }}<span class="announce-body">{{ .String "body" }}</span>{{ end }}
+              {{ if .String "when" }}<span class="announce-when size-h6 color-subdue">{{ .String "when" }}</span>{{ end }}
+            {{ if .String "link" }}</a>{{ else }}</div>{{ end }}
+          {{ end }}
     columns:
       - size: small
         widgets:
@@ -381,6 +410,10 @@ pages:
                 url: https://volsync.production.rpcu.lan
                 check-url: https://volsync.production.rpcu.lan/healthz
                 icon: mdi:backup-restore
+              - title: Announcements
+                url: https://announce.production.rpcu.lan
+                check-url: https://announce.production.rpcu.lan/healthz
+                icon: mdi:bullhorn
               - title: Tally (shared bills)
                 url: https://tally.production.rpcu.lan
                 check-url: https://tally.production.rpcu.lan/healthz
