@@ -44,7 +44,7 @@ spec:
     # on a new connection. The setting only applies to this pod's network.
     initContainers:
       - name: drop-dead-connections
-        image: busybox:1.37
+        image: busybox:1.38
         command: ["sysctl", "-w", "net.ipv4.tcp_retries2=6"]
         securityContext:
           privileged: true

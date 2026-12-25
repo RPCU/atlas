@@ -34,7 +34,7 @@ spec:
         # moves are renames and torrent imports are hardlinks; komga reads
         # manga/library. Created once, owned by 1000 (the containers' user).
         - name: media-dirs
-          image: busybox:1.37
+          image: busybox:1.38
           securityContext:
             runAsUser: 0
             runAsGroup: 0
