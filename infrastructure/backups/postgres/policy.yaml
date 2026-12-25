@@ -2,6 +2,12 @@
 # Secret of a namespace. This limits it to exact copies of the two CronJobs
 # defined here, `postgres-backup` and `postgres-restore`; it only chooses the
 # backup to restore. Applies to every app of OpenChoreo's namespaces.
+#
+# Two policies: `volsync-ui-jobs` compares with the CronJobs, only in the
+# namespaces that have them; `volsync-ui-jobs-elsewhere` refuses these apps
+# everywhere else. The first must stay limited to those namespaces: a missing
+# param refuses EVERY Job there, whoever creates it, before matchConditions.
+# A new database's namespace goes in all three lists.
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
@@ -49,6 +55,12 @@ metadata:
 spec:
   policyName: volsync-ui-jobs
   validationActions: ["Deny"]
+  matchResources:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: In
+          values: ["airtrail", "dawarich", "fitness", "media"]
   paramRef:
     name: postgres-backup
     parameterNotFoundAction: Deny
@@ -60,6 +72,39 @@ metadata:
 spec:
   policyName: volsync-ui-jobs
   validationActions: ["Deny"]
+  matchResources:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: In
+          values: ["airtrail", "dawarich", "fitness", "media"]
   paramRef:
     name: postgres-restore
     parameterNotFoundAction: Deny
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: volsync-ui-jobs-elsewhere
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["batch"]
+        apiVersions: ["*"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["jobs"]
+  matchConditions:
+    - name: openchoreo-apps
+      expression: request.userInfo.username.startsWith('system:serviceaccount:dp-')
+  validations:
+    - expression: request.namespace in ['airtrail', 'dawarich', 'fitness', 'media']
+      message: There is no database to back up here.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: volsync-ui-jobs-elsewhere
+spec:
+  policyName: volsync-ui-jobs-elsewhere
+  validationActions: ["Deny"]
