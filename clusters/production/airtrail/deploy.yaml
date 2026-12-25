@@ -28,7 +28,7 @@ spec:
         fsGroup: 1000
       containers:
         - name: airtrail
-          image: johly/airtrail:v3.15.1
+          image: johly/airtrail:v3.16.0
           resources:
             requests:
               memory: 192Mi
