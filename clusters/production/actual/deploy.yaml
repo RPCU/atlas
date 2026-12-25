@@ -1,0 +1,101 @@
+# Actual Budget sync server (budgets, Enable Banking bank sync), internal only
+# (NetBird). One replica on purpose: the server keeps its state in SQLite files
+# on an RWO volume and cannot run twice.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: actual
+  labels:
+    app: actual
+spec:
+  strategy:
+    type: Recreate
+  replicas: 1
+  selector:
+    matchLabels:
+      app: actual
+  template:
+    metadata:
+      labels:
+        app: actual
+    spec:
+      securityContext:
+        # The image's `actual` user.
+        runAsUser: 1001
+        runAsGroup: 1001
+        runAsNonRoot: true
+        fsGroup: 1001
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: actual
+          image: docker.io/actualbudget/actual-server:26.12.0
+          ports:
+            - name: http
+              containerPort: 5006
+          env:
+            # --- Zitadel OpenID, the only login method ---
+            # Read at start: the server configures OpenID on its first boot.
+            # The first user to log in becomes the server owner (admin); other
+            # users must be added by name (their Zitadel login name) first.
+            - name: ACTUAL_LOGIN_METHOD
+              value: openid
+            - name: ACTUAL_ALLOWED_LOGIN_METHODS
+              value: openid
+            - name: ACTUAL_OPENID_ENFORCE
+              value: "true"
+            - name: ACTUAL_USER_CREATION_MODE
+              value: manual
+            - name: ACTUAL_OPENID_DISCOVERY_URL
+              value: https://rpcu-gabeck.eu1.zitadel.cloud/.well-known/openid-configuration
+            - name: ACTUAL_OPENID_SERVER_HOSTNAME
+              value: https://actual.production.rpcu.lan
+            - name: ACTUAL_OPENID_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: actual-oidc
+                  key: attribute.client_id
+            - name: ACTUAL_OPENID_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: actual-oidc
+                  key: attribute.client_secret
+            # Sessions last 7 days (default: never expire).
+            - name: ACTUAL_TOKEN_EXPIRATION
+              value: "604800"
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 15
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 5
+          resources:
+            requests:
+              cpu: 20m
+              memory: 192Mi
+            limits:
+              memory: 768Mi
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: actual-data

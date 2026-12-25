@@ -1,0 +1,12 @@
+# Actual's server-files (account.sqlite: users, sessions, bank-sync secrets)
+# and user-files (one blob per budget). Local Cinder volume, not NFS: SQLite.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: actual-data
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi

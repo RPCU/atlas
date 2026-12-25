@@ -396,6 +396,19 @@ pages:
                 <div class="size-h6 color-subdue" style="margin-top:8px">These links only open from the RPCU network (NetBird).</div>
               </div>
           - type: monitor
+            title: Apps
+            css-class: rpcu-internal
+            cache: 1m
+            sites:
+              - title: Actual (budgets)
+                url: https://actual.production.rpcu.lan
+                check-url: https://actual.production.rpcu.lan/health
+                icon: di:actual-budget
+              - title: Tally (shared bills)
+                url: https://tally.production.rpcu.lan
+                check-url: https://tally.production.rpcu.lan/healthz
+                icon: mdi:receipt-text-check
+          - type: monitor
             title: Infrastructure
             css-class: rpcu-internal
             cache: 1m
@@ -414,10 +427,6 @@ pages:
                 url: https://announce.production.rpcu.lan
                 check-url: https://announce.production.rpcu.lan/healthz
                 icon: mdi:bullhorn
-              - title: Tally (shared bills)
-                url: https://tally.production.rpcu.lan
-                check-url: https://tally.production.rpcu.lan/healthz
-                icon: mdi:receipt-text-check
               - title: Garage (backups)
                 url: https://garage.production.rpcu.lan
                 icon: di:garage
