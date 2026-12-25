@@ -8,7 +8,7 @@ spec:
   enablePDB: false
   # Dawarich needs PostGIS (CNPG's own PostGIS operand image). Not an
   # `image:` key, so Renovate does not track it: bump by hand.
-  imageName: ghcr.io/cloudnative-pg/postgis:17.12-3.7.0-standard-trixie
+  imageName: ghcr.io/cloudnative-pg/postgis:19.0-3.7.0-standard-trixie
   bootstrap:
     initdb:
       database: dawarich_production
