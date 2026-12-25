@@ -481,6 +481,9 @@ with `kustomize.toolkit.fluxcd.io/prune: disabled`):
     login at Zitadel. It refuses files marked `@license Enterprise`, and stops the
     container when an update moved the code it edits: adapt it in the Renovate PR.
     AGPLv3 requires publishing our change: this public repository does.
+  - `AUTH_PASSWORD_ENABLED=false` alone only hides the form: the API still created
+    password accounts, the first one as admin. `login.js` therefore also refuses the six
+    password operations in `auth.resolver.js`. Check for new ones on every update.
   - **First admin**: Twenty's first user becomes its admin, and anyone with a GitHub
     account can get a Zitadel user. `ZITADEL_REQUIRED_GROUP=rpcu-admin` limits the login
     until that admin exists. Remove it afterwards: Twenty then only lets invited people in.
