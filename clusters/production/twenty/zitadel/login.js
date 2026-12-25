@@ -45,47 +45,25 @@ edit(`${dist}/engine/core-modules/auth/strategies/google.auth.strategy.js`, [
   [
     "            email: firstVerifiedEmail,\n",
     `            email: firstVerifiedEmail,
-            isZitadelAdmin: [].concat(profile._json?.groups ?? []).includes(process.env.ZITADEL_ADMIN_GROUP),
+            canBeFirstAdmin: [].concat(profile._json?.groups ?? []).includes(process.env.ZITADEL_FIRST_ADMIN_GROUP),
 `,
   ],
 ]);
 
-// Members of ZITADEL_ADMIN_GROUP join the workspace as Admin without an invite,
-// and get the server's admin panel. Everyone else needs an invite. Leaving the
-// group takes nothing away: remove the person in Twenty too.
+// Twenty only lets invited people in, except while it is empty: then its first
+// user becomes the admin. Keep that to ZITADEL_FIRST_ADMIN_GROUP.
 edit(`${dist}/engine/core-modules/auth/services/auth.service.js`, [
   [
     "    async signInUpWithSocialSso({ firstName,",
-    `    async ensureZitadelAdmin(user, profile, provider) {
-        const workspaces = await this.workspaceRepository.find({ where: { activationStatus: 'ACTIVE' }, take: 2 });
-        // None yet: the usual first sign-up. Several: we can't tell which one.
-        if (workspaces.length !== 1) return user;
-        const [workspace] = workspaces;
-        const [role] = await this.workspaceRepository.manager.query('SELECT id FROM core.role WHERE "workspaceId" = $1 AND "universalIdentifier" = $2', [workspace.id, '20202020-02c2-43f2-b94d-cab1f2b532eb']);
-        if (!role) throw new Error('Admin role not found');
-        const signUp = this.signInUpService;
-        user ??= await signUp.createNewUserForWorkspace({
-            workspace,
-            newUserWithPicture: await signUp.computePartialUserFromUserPayload(profile, { provider })
-        });
-        await signUp.addUserToWorkspaceWithinSeatLimit({ user, workspace, roleId: role.id });
-        const member = await this.userWorkspaceService.checkUserWorkspaceExists(user.id, workspace.id);
-        await this.userWorkspaceService.roleAssignmentWriteService.assignRoleToUserWorkspaces({
-            workspaceId: workspace.id, userWorkspaceIds: [member.id], roleId: role.id
-        });
-        if (!user.canAccessFullAdminPanel) await this.userRepository.update(user.id, { canAccessFullAdminPanel: true });
-        return await this.userService.findUserByEmailWithWorkspaces(user.email);
-    }
-    async signInUpWithSocialSso({ isZitadelAdmin, firstName,`,
+    "    async signInUpWithSocialSso({ canBeFirstAdmin, firstName,",
   ],
   [
-    "        const existingUser = (0, _utils.isDefined)(foundUser) ? await this.reclaimUnverifiedPasswordAccount(foundUser) : foundUser;",
-    `        const knownUser = (0, _utils.isDefined)(foundUser) ? await this.reclaimUnverifiedPasswordAccount(foundUser) : foundUser;
-        // An empty Twenty makes its first user the admin
-        if (!isZitadelAdmin && !(await this.workspaceRepository.exists())) {
+    "        const foundUser = await this.userService.findUserByEmailWithWorkspaces(email);\n        const existingUser =",
+    `        if (!canBeFirstAdmin && !(await this.workspaceRepository.exists())) {
             throw new _authexception.AuthException('Not allowed to log in here', _authexception.AuthExceptionCode.FORBIDDEN_EXCEPTION);
         }
-        const existingUser = isZitadelAdmin ? await this.ensureZitadelAdmin(knownUser, { firstName, lastName, email, picture, locale, isEmailAlreadyVerified: true }, authProvider) : knownUser;`,
+        const foundUser = await this.userService.findUserByEmailWithWorkspaces(email);
+        const existingUser =`,
   ],
 ]);
 
