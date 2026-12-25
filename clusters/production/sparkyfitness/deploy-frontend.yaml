@@ -21,6 +21,8 @@ spec:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
           whenUnsatisfiable: ScheduleAnyway
+          # Count only the new copies during an update.
+          matchLabelKeys: ["pod-template-hash"]
           labelSelector:
             matchLabels:
               app: sparkyfitness-frontend
