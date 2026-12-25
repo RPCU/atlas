@@ -1,0 +1,91 @@
+/* RPCU theme for zot's web pages: palette of the homepage (../../glance/glance.yml
+   `theme`). nginx.conf links this file and points zot's own colours at --z-*. */
+:root:root {
+  color-scheme: dark;
+  --z-bg: hsl(222 44% 11%);
+  --z-card: hsl(222 40% 16.5%);
+  --z-card-2: hsl(222 36% 21%);
+  --z-line: hsl(222 30% 26%);
+  --z-text: hsl(215 35% 90%);
+  --z-dim: hsl(217 20% 68%);
+  --z-primary: hsl(199 76% 58%);
+  --z-on-primary: hsl(222 50% 9%);
+  --z-good: hsl(165 55% 48%);
+  --z-bad: hsl(352 80% 69%);
+  --z-warn: hsl(38 88% 62%);
+
+  /* zot's component library (MUI) */
+  --mui-palette-background-default: var(--z-bg);
+  --mui-palette-background-paper: var(--z-card);
+  --mui-palette-text-primary: var(--z-text);
+  --mui-palette-text-secondary: var(--z-dim);
+  --mui-palette-primary-main: var(--z-text);
+  --mui-palette-secondary-main: var(--z-primary);
+  --mui-palette-divider: var(--z-line);
+  --mui-palette-action-active: var(--z-dim);
+}
+@media (prefers-color-scheme: light) {
+  :root:root {
+    color-scheme: light;
+    --z-bg: hsl(212 40% 95%);
+    --z-card: #fff;
+    --z-card-2: hsl(212 38% 93%);
+    --z-line: hsl(214 28% 84%);
+    --z-text: hsl(220 40% 17%);
+    --z-dim: hsl(218 18% 40%);
+    --z-primary: hsl(219 52% 34%);
+    --z-on-primary: #fff;
+    --z-good: hsl(165 70% 25%);
+    --z-bad: hsl(352 70% 42%);
+    --z-warn: hsl(32 90% 31%);
+  }
+}
+
+/* Logos: header, loading, login. The header stays navy in both themes. */
+img[alt="zot"],
+img[alt="logo"].Loading,
+img[alt="zot logo"] {
+  content: url(/rpcu/logo.png);
+  object-fit: contain;
+}
+a[href="/home"]:has(img[alt="zot"]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.1rem;
+  color: #f3f5fa;
+  white-space: nowrap;
+}
+a[href="/home"]:has(img[alt="zot"])::after {
+  content: "RPCU Registry";
+}
+img[alt="zot"] {
+  width: 32px;
+  height: 32px;
+  max-height: none !important;
+}
+img[alt="zot logo"] {
+  max-width: 180px;
+}
+@media (max-width: 899px) {
+  a[href="/home"]:has(img[alt="zot"])::after {
+    content: none;
+  }
+}
+
+/* Main buttons, field borders */
+.MuiButton-containedPrimary {
+  --mui-palette-primary-main: var(--z-primary);
+  --mui-palette-primary-dark: var(--z-primary);
+  --mui-palette-primary-contrastText: var(--z-on-primary);
+}
+.MuiOutlinedInput-root:not(.Mui-focused, .Mui-error, :hover)
+  .MuiOutlinedInput-notchedOutline {
+  border-color: var(--z-line);
+}
+/* Dark package icons */
+@media (prefers-color-scheme: dark) {
+  img[src*="/assets/repocube"] {
+    filter: brightness(2);
+  }
+}

@@ -13,13 +13,25 @@ spec:
   hostnames:
     - "zot.rpcu.io"
   rules:
+    # The registry itself (pulls, pushes) and its login: straight to zot.
     - matches:
         - path:
             type: PathPrefix
-            value: /
+            value: /v2
+        - path:
+            type: PathPrefix
+            value: /zot
       timeouts:
         request: "600s"
         backendRequest: "600s"
       backendRefs:
         - name: zot
           port: 5000
+    # The web pages, with the RPCU theme (web.yaml).
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: zot-web
+          port: 8080

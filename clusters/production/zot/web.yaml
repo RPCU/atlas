@@ -1,0 +1,81 @@
+# RPCU theme for zot's web pages (see branding/nginx.conf). Pulls, pushes and
+# login do not go through it (httproute.yaml).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: zot-web
+  labels:
+    app: zot-web
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: zot-web
+  template:
+    metadata:
+      labels:
+        app: zot-web
+    spec:
+      automountServiceAccountToken: false
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: zot-web
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: nginx
+          image: nginxinc/nginx-unprivileged:1.31-alpine
+          command: ["nginx", "-c", "/branding/nginx.conf", "-g", "daemon off;"]
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /rpcu/healthz
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /rpcu/healthz
+              port: http
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: branding
+              mountPath: /branding
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: branding
+          configMap:
+            name: zot-branding
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: zot-web
+spec:
+  selector:
+    app: zot-web
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
