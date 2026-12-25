@@ -204,6 +204,8 @@ pages:
                 icon: di:ntfy
               - title: zot registry
                 url: https://zot.rpcu.io
+                # lists for real: the web page also answers when zot hangs
+                check-url: https://zot.rpcu.io/v2/_catalog?n=1
                 icon: mdi:docker
               - title: Chihiro
                 url: https://chihiro.rpcu.io
