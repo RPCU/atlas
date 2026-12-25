@@ -40,8 +40,8 @@ spec:
           env:
             # --- Zitadel OpenID, the only login method ---
             # Read at start: the server configures OpenID on its first boot.
-            # The first user to log in becomes the server owner (admin); other
-            # users must be added by name (their Zitadel login name) first.
+            # The first user to log in becomes the server owner (admin); any
+            # other Zitadel user gets a basic account at first login.
             - name: ACTUAL_LOGIN_METHOD
               value: openid
             - name: ACTUAL_ALLOWED_LOGIN_METHODS
@@ -49,7 +49,7 @@ spec:
             - name: ACTUAL_OPENID_ENFORCE
               value: "true"
             - name: ACTUAL_USER_CREATION_MODE
-              value: manual
+              value: login
             - name: ACTUAL_OPENID_DISCOVERY_URL
               value: https://rpcu-gabeck.eu1.zitadel.cloud/.well-known/openid-configuration
             - name: ACTUAL_OPENID_SERVER_HOSTNAME
