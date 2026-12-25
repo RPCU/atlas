@@ -21,7 +21,7 @@ spec:
       - "*"
     projectId: "370001231784969038" # public
     redirectUris:
-      - https://twenty.rpcu.io/auth/google/redirect
+      - https://twenty.production.rpcu.lan/auth/google/redirect
     responseTypes:
       - OIDC_RESPONSE_TYPE_CODE
     skipNativeAppSuccessPage: false

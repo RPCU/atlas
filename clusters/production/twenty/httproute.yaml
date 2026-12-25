@@ -1,18 +1,16 @@
-# Public, no oauth2-proxy: login is Zitadel (see zitadel/login.js), and the
-# REST/GraphQL API and webhooks use Twenty's own API keys, which a proxy login
-# would block.
+# Internal only (NetBird), no oauth2-proxy: login is Zitadel (see
+# zitadel/login.js), and the REST/GraphQL API uses Twenty's own API keys, which
+# a proxy login would block.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
   name: twenty
 spec:
   parentRefs:
-    # HTTPS listener only: http:// falls through to https-redirect-external.
-    - name: https-external
+    - name: https
       namespace: kgateway-system
-      sectionName: https
   hostnames:
-    - "twenty.rpcu.io"
+    - "twenty.production.rpcu.lan"
   rules:
     - matches:
         - path:

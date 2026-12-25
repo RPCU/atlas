@@ -228,9 +228,6 @@ pages:
               - title: AirTrail
                 url: https://airtrail.rpcu.io
                 icon: mdi:airplane
-              - title: Twenty
-                url: https://twenty.rpcu.io
-                icon: mdi:handshake
               - title: ntfy
                 url: https://ntfy.rpcu.io
                 icon: di:ntfy
@@ -411,6 +408,10 @@ pages:
                 url: https://tally.production.rpcu.lan
                 check-url: https://tally.production.rpcu.lan/healthz
                 icon: mdi:receipt-text-check
+              - title: Twenty
+                url: https://twenty.production.rpcu.lan
+                check-url: https://twenty.production.rpcu.lan/healthz
+                icon: mdi:handshake
           - type: monitor
             title: Infrastructure
             css-class: rpcu-internal
