@@ -13,3 +13,63 @@ spec:
       upgradeConfig:
         enabledUpgrades:
           - "websocket"
+      # Maintenance page for browsers when an app has no running pod or refuses
+      # connections (Envoy flags UH / UF). Errors sent by the apps themselves and
+      # non-browser clients are left alone. The content type is a plain header:
+      # `bodyFormatOverride.contentType` is ignored by Envoy (bug). The colours
+      # are those of the homepage (clusters/production/glance/glance.yml).
+      localReplies:
+        mappers:
+          - filter:
+              andFilter:
+                - responseFlagFilter:
+                    flags: ["UH", "UF"]
+                - headerFilter:
+                    header:
+                      name: accept
+                      type: RegularExpression
+                      value: ".*text/html.*"
+            headers:
+              set:
+                - name: content-type
+                  value: text/html; charset=utf-8
+                - name: cache-control
+                  value: no-store
+                - name: retry-after
+                  value: "30"
+            body: |
+              <!doctype html>
+              <html lang="en">
+              <head>
+              <meta charset="utf-8">
+              <meta name="viewport" content="width=device-width, initial-scale=1">
+              <meta http-equiv="refresh" content="30">
+              <title>Down for maintenance · RPCU</title>
+              <style>
+                :root { color-scheme: dark; }
+                * { box-sizing: border-box; }
+                body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px;
+                  background: radial-gradient(circle at 50% 0, hsl(199 76% 58% / .14), transparent 60%) no-repeat, hsl(222 44% 11%);
+                  color: #c3cad9; font: 16px/1.6 system-ui, sans-serif; }
+                main { width: 100%; max-width: 460px; padding: 36px 32px 28px; text-align: center; border-radius: 12px;
+                  background: hsl(222 44% 14%); border: 1px solid rgb(243 179 76 / .45); }
+                h1 { margin: 18px 0 8px; font-size: 1.5rem; line-height: 1.3; color: #f3b34c; }
+                p { margin: 0 0 12px; }
+                .again { display: inline-block; margin: 12px 0 18px; padding: 10px 20px; border-radius: 8px; font-weight: 600;
+                  text-decoration: none; background: hsl(199 76% 58%); color: #0f1626; }
+                .again:hover { background: hsl(199 76% 66%); }
+                .again:focus-visible { outline: 2px solid #f3f5fa; outline-offset: 3px; }
+                small { display: block; color: #93a0b8; }
+                small a { color: hsl(199 76% 64%); }
+              </style>
+              </head>
+              <body>
+              <main>
+                <img src="data:image/webp;base64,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" width="80" height="80" alt="RPCU">
+                <h1>Down for maintenance</h1>
+                <p>This app is off or restarting right now. It will be back as soon as the work is done.</p>
+                <a class="again" href="">Try again</a>
+                <small>This page retries every 30 seconds. News is on the <a href="https://home.rpcu.io">homepage</a>.</small>
+              </main>
+              </body>
+              </html>
