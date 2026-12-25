@@ -1,0 +1,55 @@
+---
+# Tally is deployed by OpenChoreo (hestia projects/testing/tally.yaml), which
+# names the namespace and the volume. If the app is ever recreated, update them.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: tally-backup
+  namespace: dp-rpcu-testing-public-e5aeb0e6
+spec:
+  refreshInterval: "1h"
+  secretStoreRef:
+    name: vault-backend
+    kind: ClusterSecretStore
+  target:
+    name: tally-backup
+    template:
+      data:
+        RESTIC_REPOSITORY: s3:https://garage.rpcu.io:3943/rpcu-backups/tally-data
+        RESTIC_PASSWORD: '{{ index . "restic-password" }}'
+        AWS_ACCESS_KEY_ID: '{{ index . "access-key-id" }}'
+        AWS_SECRET_ACCESS_KEY: '{{ index . "secret-access-key" }}'
+        AWS_DEFAULT_REGION: garage
+        ca.crt: '{{ index . "ca.crt" }}'
+  dataFrom:
+    - extract:
+        key: secrets-production/volsync/garage
+---
+apiVersion: volsync.backube/v1alpha1
+kind: ReplicationSource
+metadata:
+  name: tally-data
+  namespace: dp-rpcu-testing-public-e5aeb0e6
+spec:
+  sourcePVC: tally-public-c4fd5200-data
+  trigger:
+    schedule: "45 5 * * *" # UTC
+  restic:
+    repository: tally-backup
+    customCA:
+      secretName: tally-backup
+      key: ca.crt
+    copyMethod: Snapshot
+    volumeSnapshotClassName: csi-cinder-snapclass
+    storageClassName: csi-cinder-sc-delete
+    cacheStorageClassName: csi-cinder-sc-delete
+    cacheCapacity: 1Gi
+    pruneIntervalDays: 7
+    retain:
+      daily: 7
+      weekly: 4
+    # The app's own user: enough to read every file, no root needed.
+    moverSecurityContext:
+      runAsUser: 65532
+      runAsGroup: 65532
+      fsGroup: 65532

@@ -15,3 +15,4 @@ resources:
   - sparkyfitness.yaml
   - dawarich.yaml
   - jellyfin.yaml
+  - tally.yaml
