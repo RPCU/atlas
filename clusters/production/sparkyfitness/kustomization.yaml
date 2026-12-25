@@ -11,3 +11,14 @@ resources:
   - deploy-frontend.yaml
   - service.yaml
   - httproute.yaml
+configMapGenerator:
+  # RPCU theme and icons (a change restarts the frontend). PNGs are stored as *.img:
+  # Flux source-controller drops *.png from the artifact.
+  - name: sparkyfitness-branding
+    files:
+      - apply.sh=branding/apply.sh
+      - rpcu.css=branding/rpcu.css
+      - logo.webp=branding/logo.webp
+      - favicon.png=branding/favicon.img
+      - icon-192.png=branding/icon-192.img
+      - icon-512.png=branding/icon-512.img

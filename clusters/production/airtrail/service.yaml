@@ -8,5 +8,9 @@ spec:
     - name: http
       port: 3000
       targetPort: http
+    # Same pages with the RPCU theme (sidecar), for browsers.
+    - name: web
+      port: 8080
+      targetPort: web
   selector:
     app: airtrail

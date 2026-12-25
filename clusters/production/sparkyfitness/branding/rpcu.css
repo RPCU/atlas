@@ -1,0 +1,76 @@
+/* RPCU theme for SparkyFitness: palette of the homepage (../../glance/glance.yml `theme`).
+   Only the app's own colour variables are changed. */
+:root:root {
+  --background: 212 40% 95%;
+  --foreground: 220 40% 17%;
+  --card: 0 0% 100%;
+  --popover: 0 0% 100%;
+  --primary: 219 52% 34%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 212 38% 91%;
+  --muted: 212 38% 92%;
+  --muted-foreground: 218 18% 40%;
+  --accent: 212 38% 90%;
+  --destructive: 352 70% 42%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 214 28% 84%;
+  --input: 214 28% 80%;
+  --ring: 219 52% 34%;
+  --card-foreground: 220 40% 17%;
+  --popover-foreground: 220 40% 17%;
+  --secondary-foreground: 220 40% 17%;
+  --accent-foreground: 220 40% 17%;
+  --sidebar-background: 0 0% 100%;
+  --sidebar-foreground: 220 40% 17%;
+  --sidebar-primary: 219 52% 34%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 212 38% 90%;
+  --sidebar-accent-foreground: 220 40% 17%;
+  --sidebar-border: 214 28% 84%;
+  --sidebar-ring: 219 52% 34%;
+}
+:root:root.dark {
+  --background: 222 44% 11%;
+  --foreground: 215 35% 90%;
+  --card: 222 40% 16.5%;
+  --popover: 222 40% 16.5%;
+  --primary: 199 76% 58%;
+  --primary-foreground: 222 50% 9%;
+  --secondary: 222 36% 21%;
+  --muted: 222 36% 21%;
+  --muted-foreground: 217 20% 68%;
+  --accent: 222 36% 24%;
+  --destructive: 352 70% 45%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 222 30% 26%;
+  --input: 222 30% 28%;
+  --ring: 199 76% 58%;
+  --card-foreground: 215 35% 90%;
+  --popover-foreground: 215 35% 90%;
+  --secondary-foreground: 215 35% 90%;
+  --accent-foreground: 215 35% 90%;
+  --sidebar-background: 222 40% 16.5%;
+  --sidebar-foreground: 215 35% 90%;
+  --sidebar-primary: 199 76% 58%;
+  --sidebar-primary-foreground: 222 50% 9%;
+  --sidebar-accent: 222 36% 24%;
+  --sidebar-accent-foreground: 215 35% 90%;
+  --sidebar-border: 222 30% 26%;
+  --sidebar-ring: 199 76% 58%;
+}
+
+/* The logo keeps the size of the original, which was not square */
+img[src="/images/SparkyFitness.webp"] { object-fit: contain; }
+
+/* Tailwind greys that upstream uses directly on dark surfaces: same steps, in
+   the navy of the palette. The light greys are used as text and stay. */
+:root:root.dark {
+  --color-gray-600: hsl(222 28% 34%);
+  --color-gray-700: hsl(222 32% 27%);
+  --color-gray-800: hsl(222 36% 21%);
+  --color-gray-900: hsl(222 44% 11%);
+  --color-slate-600: hsl(222 28% 34%);
+  --color-slate-700: hsl(222 32% 27%);
+  --color-slate-800: hsl(222 36% 21%);
+  --color-slate-900: hsl(222 44% 11%);
+}

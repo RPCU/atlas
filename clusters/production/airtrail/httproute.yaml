@@ -35,10 +35,18 @@ spec:
               type: ReplaceFullPath
               replaceFullPath: /login
             statusCode: 302
+    # The API goes straight to AirTrail, not through the theme sidecar.
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api
+      backendRefs:
+        - name: airtrail
+          port: 3000
     - matches:
         - path:
             type: PathPrefix
             value: /
       backendRefs:
         - name: airtrail
-          port: 3000
+          port: 8080
