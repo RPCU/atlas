@@ -52,6 +52,28 @@ edit(`${dist}/engine/core-modules/auth/strategies/google.auth.strategy.js`, [
   ],
 ]);
 
+// AUTH_PASSWORD_ENABLED=false only hides the password form: the API behind it
+// still creates password accounts, and the very first one becomes the admin.
+// Refuse every password operation on the server.
+const noPasswords = `
+        if (process.env.AUTH_PASSWORD_ENABLED === 'false') {
+            throw new _authexception.AuthException('Password login is disabled', _authexception.AuthExceptionCode.FORBIDDEN_EXCEPTION);
+        }`;
+edit(
+  `${dist}/engine/core-modules/auth/auth.resolver.js`,
+  [
+    "signIn(userCredentials, context) {",
+    "signUp(signUpInput, context) {",
+    "signUpInWorkspace(signUpInput, context) {",
+    "getLoginTokenFromCredentials(getLoginTokenFromCredentialsInput, origin, context) {",
+    "emailPasswordResetLink(emailPasswordResetInput, context) {",
+    "updatePasswordViaResetToken({ passwordResetToken, newPassword }, context) {",
+  ].map((method) => [
+    `    async ${method}`,
+    `    async ${method}${noPasswords}`,
+  ]),
+);
+
 // The button's text and logo. Only looks: a miss is reported, not fatal.
 const assets = `${dist}/front/assets`;
 const logo =
