@@ -27,7 +27,7 @@ spec:
           containers:
             - name: flight-arcs
               # Keep in step with deploy.yaml.
-              image: freikin/dawarich:1.26.1
+              image: freikin/dawarich:1.26.2
               command: ["bin/rails", "runner", "/scripts/flight_arcs.rb"]
               resources:
                 requests:
