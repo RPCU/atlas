@@ -60,7 +60,7 @@ spec:
       matchExpressions:
         - key: kubernetes.io/metadata.name
           operator: In
-          values: ["airtrail", "dawarich", "fitness", "media"]
+          values: ["airtrail", "dawarich", "fitness", "media", "twenty"]
   paramRef:
     name: postgres-backup
     parameterNotFoundAction: Deny
@@ -77,7 +77,7 @@ spec:
       matchExpressions:
         - key: kubernetes.io/metadata.name
           operator: In
-          values: ["airtrail", "dawarich", "fitness", "media"]
+          values: ["airtrail", "dawarich", "fitness", "media", "twenty"]
   paramRef:
     name: postgres-restore
     parameterNotFoundAction: Deny
@@ -98,7 +98,7 @@ spec:
     - name: openchoreo-apps
       expression: request.userInfo.username.startsWith('system:serviceaccount:dp-')
   validations:
-    - expression: request.namespace in ['airtrail', 'dawarich', 'fitness', 'media']
+    - expression: request.namespace in ['airtrail', 'dawarich', 'fitness', 'media', 'twenty']
       message: There is no database to back up here.
 ---
 apiVersion: admissionregistration.k8s.io/v1

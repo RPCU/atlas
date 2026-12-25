@@ -12,6 +12,7 @@ resources:
   - jellysweep.yaml
   - ntfy.yaml
   - airtrail.yaml
+  - twenty.yaml
   - sparkyfitness.yaml
   - dawarich.yaml
   - jellyfin.yaml
