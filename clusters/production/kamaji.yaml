@@ -26,6 +26,8 @@ spec:
           value:
             kamaji-etcd:
               clusterDomain: production.local
+              image:
+                tag: v3.7.5
               # 72h Mimir (2026-09-28), max across the 3 members: mem p95
               # 358Mi / max 408Mi (above the old 256Mi request), CPU p95 85m.
               # CPU 85m -> 250m (2026-10-22): the request is etcd's cpu.weight
