@@ -29,4 +29,5 @@ resources:
   - oidc-garage.yaml
   - oidc-volsync-ui.yaml
   - oidc-tally.yaml
+  - oidc-announce.yaml
   - oidc-openchoreo-thunderid.yaml
