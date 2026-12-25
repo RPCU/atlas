@@ -7,7 +7,8 @@ metadata:
   labels:
     app: sparkyfitness-frontend
 spec:
-  replicas: 1
+  # Two copies, on different nodes when possible.
+  replicas: 2
   selector:
     matchLabels:
       app: sparkyfitness-frontend
@@ -16,6 +17,13 @@ spec:
       labels:
         app: sparkyfitness-frontend
     spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: sparkyfitness-frontend
       containers:
         - name: frontend
           image: codewithcj/sparkyfitness:v1.13.2
