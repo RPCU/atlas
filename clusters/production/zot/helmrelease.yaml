@@ -37,6 +37,30 @@ spec:
       initialDelaySeconds: 5
       periodSeconds: 10
       failureThreshold: 60
+    # zot sets no timeout on its S3 connections and holds a registry-wide lock
+    # while it uses one: on 2026-12-25 a connection that died without a word
+    # froze every pull until the kernel gave up on it (15 min by default) while
+    # /livez stayed green. Give up after 6 resends, about 25s; zot then retries
+    # on a new connection. The setting only applies to this pod's network.
+    initContainers:
+      - name: drop-dead-connections
+        image: busybox:1.37
+        command: ["sysctl", "-w", "net.ipv4.tcp_retries2=6"]
+        securityContext:
+          privileged: true
+        resources:
+          requests:
+            cpu: 5m
+            memory: 8Mi
+          limits:
+            memory: 32Mi
+    # The safety net: lists a repository for real, which needs that lock and S3
+    # (/livez only says the process runs). Restarts zot after 4 min of failures.
+    livenessProbe:
+      path: /v2/_catalog?n=1
+      periodSeconds: 30
+      timeoutSeconds: 15
+      failureThreshold: 8
     strategy:
       type: Recreate
     service:
