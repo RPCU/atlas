@@ -36,6 +36,11 @@ spec:
     - expression: >-
         variables.annotations.all(k, k == 'volsync-ui.rpcu.io/snapshot' && variables.annotations[k].matches('^[0-9a-f]{64}$'))
       message: The only setting is the backup's ID.
+    # Other labels could make the pod match a Service or a NetworkPolicy. These
+    # four are the ones Kubernetes adds itself.
+    - expression: >-
+        object.spec.template.metadata.?labels.orValue({}).all(k, k in ['batch.kubernetes.io/controller-uid', 'batch.kubernetes.io/job-name', 'controller-uid', 'job-name'])
+      message: The pod can't have labels of its own.
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
