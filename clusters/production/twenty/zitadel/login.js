@@ -40,12 +40,15 @@ edit(`${dist}/engine/core-modules/auth/strategies/google.auth.strategy.js`, [
   ],
   [
     "            scope: [\n                'email',",
-    "            scope: [\n                'openid',\n                'email',",
+    // The second scope adds the roles of the "administration" project, where
+    // rpcu-admin lives: Zitadel only sends those of the app's own project.
+    "            scope: [\n                'openid',\n                'urn:zitadel:iam:org:project:id:370001231734928333:aud',\n                'email',",
   ],
   [
     "        const firstVerifiedEmail =",
     `        const requiredGroup = process.env.ZITADEL_REQUIRED_GROUP;
         if (requiredGroup && ![].concat(profile._json?.groups ?? []).includes(requiredGroup)) {
+            console.warn('Zitadel login refused, groups:', JSON.stringify(profile._json?.groups ?? null));
             throw new _authexception.AuthException('Not allowed to log in here', _authexception.AuthExceptionCode.FORBIDDEN_EXCEPTION);
         }
         const firstVerifiedEmail =`,
