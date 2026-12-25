@@ -7,7 +7,9 @@ metadata:
 spec:
   strategy:
     type: Recreate
-  replicas: 1
+  # Switched off 2026-12-25 (user's choice). Set back to 1 to bring the server
+  # back; the world stays on the PVC, which has no backup.
+  replicas: 0
   selector:
     matchLabels:
       app: dst
