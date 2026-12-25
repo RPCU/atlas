@@ -16,9 +16,6 @@ configMapGenerator:
   - name: dawarich-flight-arcs
     files:
       - flight-arcs/flight_arcs.rb
-  - name: dawarich-patches
-    files:
-      - patches/wrapped_share_link.rb
   # RPCU theme and icons (a change restarts Dawarich). PNGs are stored as *.img:
   # Flux source-controller drops *.png from the artifact.
   - name: dawarich-branding
