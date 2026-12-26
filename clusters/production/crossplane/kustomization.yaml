@@ -25,6 +25,7 @@ resources:
   - oidc-dawarich.yaml
   - oidc-airtrail.yaml
   - oidc-twenty.yaml
+  - oidc-vaultwarden.yaml
   - oidc-omnibus.yaml
   - oidc-komga.yaml
   - oidc-garage.yaml

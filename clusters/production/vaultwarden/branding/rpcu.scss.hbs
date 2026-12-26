@@ -1,0 +1,140 @@
+/* RPCU theme for Vaultwarden: palette of the homepage (../../glance/glance.yml `theme`).
+   Loaded through Vaultwarden's own hook for custom styles (templates/scss/user.vaultwarden.scss.hbs).
+   Only colours and logos: nothing here may hide or reword a security message. */
+:root,
+.theme_light {
+  --color-background-alt: 237 242 248;
+  --color-background-alt2: 42 73 132;
+  --color-background-alt3: 32 53 97;
+  --color-background-alt4: 16 24 45;
+  --color-primary-100: 219 229 243;
+  --color-primary-600: 42 73 132;
+  --color-primary-700: 28 50 93;
+  --color-text-main: 26 39 61;
+  --color-text-muted: 84 97 120;
+  --color-bw-blue: 42 73 132;
+  --color-nav-bg-primary: #203561;
+  --color-nav-bg-primary-strong: #142240;
+  --color-illustration-logo: 42 73 132;
+  --color-brand-050: #eff4fa;
+  --color-brand-100: #dbe5f3;
+  --color-brand-200: #b9cde8;
+  --color-brand-300: #8db0db;
+  --color-brand-400: #5f93cc;
+  --color-brand-500: #3f74b5;
+  --color-brand-600: #335c9c;
+  --color-brand-700: #2a4984;
+  --color-brand-700-rgb: 42, 73, 132;
+  --color-brand-800: #203561;
+  --color-brand-800-rgb: 32, 53, 97;
+  --color-brand-900: #18284a;
+  --color-brand-950: #10182d;
+  --color-brand-950-rgb: 16, 24, 45;
+}
+.theme_dark {
+  --color-background: 25 34 59;
+  --color-background-alt: 16 23 40;
+  --color-background-alt2: 32 43 73;
+  --color-background-alt3: 34 46 77;
+  --color-background-alt4: 13 19 34;
+  --color-primary-100: 27 58 84;
+  --color-primary-300: 38 92 130;
+  --color-primary-600: 66 179 229;
+  --color-primary-700: 150 214 242;
+  --color-secondary-100: 34 45 73;
+  --color-secondary-300: 62 77 112;
+  --color-text-main: 220 229 239;
+  --color-text-muted: 155 169 192;
+  --color-text-contrast: 13 19 34;
+  --color-illustration-logo: 220 229 239;
+  --color-brand-050: #eaf7fd;
+  --color-brand-100: #cbebf9;
+  --color-brand-200: #a0daf4;
+  --color-brand-300: #6fc6ed;
+  --color-brand-400: #42b3e5;
+  --color-brand-500: #2a9bd0;
+  --color-brand-600: #1f7fad;
+  --color-brand-700: #1c658b;
+  --color-brand-700-rgb: 28, 101, 139;
+  --color-brand-800: #1b4a68;
+  --color-brand-800-rgb: 27, 74, 104;
+  --color-brand-900: #19344f;
+  --color-brand-950: #101f33;
+  --color-brand-950-rgb: 16, 31, 51;
+  --color-gray-700: #2c3b63;
+  --color-gray-700-rgb: 44, 59, 99;
+  --color-gray-800: #19223b;
+  --color-gray-800-rgb: 25, 34, 59;
+  --color-gray-900: #101728;
+  --color-gray-950: #0c1120;
+  --color-gray-950-rgb: 12, 17, 32;
+}
+
+/* RPCU logo and name on the loading and sign-in pages */
+img.new-logo-themed {
+  display: none !important;
+}
+.tw-fixed:has(> img.new-logo-themed),
+bit-landing-header header > a {
+  display: flex !important;
+  align-items: center;
+  gap: 10px;
+  width: auto !important;
+  font-size: 22px;
+  font-weight: 600;
+  text-decoration: none !important;
+  color: rgb(var(--color-text-main));
+}
+bit-landing-header header > a > bit-svg {
+  display: none !important;
+}
+.tw-fixed:has(> img.new-logo-themed)::before,
+bit-landing-header header > a::before {
+  content: "";
+  width: 40px;
+  height: 40px;
+  background: url("../images/rpcu/logo.png") center / contain no-repeat;
+}
+.tw-fixed:has(> img.new-logo-themed)::after,
+bit-landing-header header > a::after {
+  content: "RPCU Vaultwarden";
+}
+
+/* The same in the sidebar of the vault; the small icon is left when it is collapsed */
+bit-nav-logo a:has(> bit-svg) {
+  display: flex !important;
+  align-items: center;
+  gap: 10px;
+  height: 56px !important;
+  font-size: 18px;
+  font-weight: 600;
+  text-decoration: none !important;
+  color: #fff;
+}
+bit-nav-logo a > bit-svg {
+  display: none !important;
+}
+bit-nav-logo a:has(> bit-svg)::before {
+  content: "";
+  flex: none;
+  width: 36px;
+  height: 36px;
+  background: url("../images/rpcu/logo.png") center / contain no-repeat;
+}
+bit-nav-logo a:has(> bit-svg)::after {
+  content: "RPCU Vaultwarden";
+}
+bit-nav-logo bit-nav-item a:before {
+  background-image: url("../images/rpcu/logo.png");
+  background-size: contain;
+}
+
+/* The only way in: make it look like the main button */
+.vw-sso-login {
+  color: rgb(var(--color-text-contrast)) !important;
+  background: rgb(var(--color-primary-600)) !important;
+  border-color: rgb(var(--color-primary-600)) !important;
+}
+.vw-sso-login:hover {
+  background: rgb(var(--color-primary-700)) !important;
+}

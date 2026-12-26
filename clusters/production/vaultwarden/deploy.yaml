@@ -1,0 +1,165 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vaultwarden
+  labels:
+    app: vaultwarden
+spec:
+  # Single replica on an RWO volume: a surge pod on another node could never
+  # attach it. Apps and extensions keep working from their local copy meanwhile.
+  strategy:
+    type: Recreate
+  replicas: 1
+  selector:
+    matchLabels:
+      app: vaultwarden
+  template:
+    metadata:
+      labels:
+        app: vaultwarden
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: vaultwarden
+          image: vaultwarden/server:1.38.0-alpine
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              memory: 64Mi
+              cpu: 20m
+            limits:
+              memory: 512Mi
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: DOMAIN
+              value: "https://vaultwarden.rpcu.io"
+            - name: ROCKET_PORT
+              value: "8080"
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vaultwarden-db
+                  key: dbUrl
+            - name: TEMPLATES_FOLDER
+              value: /templates
+            - name: IP_HEADER
+              value: X-Forwarded-For
+            # The gateway hides client addresses (externalTrafficPolicy
+            # Cluster), so everyone shares one limit: with the default (10 per
+            # minute) a stranger could lock everyone out. SSO_ONLY already
+            # refuses password logins, there is nothing to guess here.
+            - name: LOGIN_RATELIMIT_SECONDS
+              value: "2"
+            - name: LOGIN_RATELIMIT_MAX_BURST
+              value: "100"
+            # --- Zitadel OIDC, the only way in ---
+            - name: SSO_ENABLED
+              value: "true"
+            - name: SSO_ONLY
+              value: "true"
+            - name: SSO_AUTHORITY
+              value: "https://rpcu-gabeck.eu1.zitadel.cloud"
+            # offline_access: the session follows the Zitadel one through its
+            # refresh token, so a user disabled there loses access here, and
+            # everyone else is not signed out every few hours.
+            - name: SSO_SCOPES
+              value: "email profile offline_access"
+            - name: SSO_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: vaultwarden-oidc
+                  key: attribute.client_id
+            - name: SSO_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: vaultwarden-oidc
+                  key: attribute.client_secret
+            - name: SSO_MASTER_PASSWORD_POLICY
+              value: '{"enforceOnLogin":false,"minComplexity":3,"minLength":12,"requireLower":false,"requireNumbers":false,"requireSpecial":false,"requireUpper":false}'
+            # Accounts only come from Zitadel. No ADMIN_TOKEN on purpose: the
+            # /admin page stays off, settings live here.
+            - name: SIGNUPS_ALLOWED
+              value: "false"
+            # Accounts are matched to Zitadel by email.
+            - name: EMAIL_CHANGE_ALLOWED
+              value: "false"
+            - name: PASSWORD_HINTS_ALLOWED
+              value: "false"
+            - name: CLIENT_SUPPRESS_ONBOARDING
+              value: "true"
+            # Per user, in KB, so that nobody fills the volume.
+            - name: USER_ATTACHMENT_LIMIT
+              value: "524288"
+            - name: USER_SEND_LIMIT
+              value: "262144"
+          startupProbe:
+            # Migrations run before the server listens.
+            httpGet:
+              path: /alive
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /alive
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /alive
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 5
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+            - name: branding
+              mountPath: /templates/scss/user.vaultwarden.scss.hbs
+              subPath: user.vaultwarden.scss.hbs
+            - name: branding
+              mountPath: /web-vault/images/rpcu
+            - name: branding
+              mountPath: /web-vault/images/favicon-16x16.png
+              subPath: favicon.png
+            - name: branding
+              mountPath: /web-vault/images/favicon-32x32.png
+              subPath: favicon.png
+            - name: branding
+              mountPath: /web-vault/images/apple-touch-icon.png
+              subPath: touch-icon.png
+            - name: branding
+              mountPath: /web-vault/images/icons/android-chrome-192x192.png
+              subPath: logo.png
+            - name: branding
+              mountPath: /web-vault/images/icons/android-chrome-512x512.png
+              subPath: icon-512.png
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: vaultwarden-data
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi
+        - name: branding
+          configMap:
+            name: vaultwarden-branding
