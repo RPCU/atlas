@@ -579,6 +579,10 @@ with `kustomize.toolkit.fluxcd.io/prune: disabled`):
     errors mean off. Scripts inside widget HTML never run (Glance inserts page content with
     innerHTML), so the logic must stay in the head. Chrome may ask once for "local network
     access" (public page → private IPs). New internal widgets: add `css-class: rpcu-internal`.
+  - **Descriptions**: the `monitor` widget has no such field, so titles are written
+    `Name | short description` (about 30 characters, plain words) and a script in
+    `document.head` splits them; it also words the status (`Online`, `Down`, `Not answering`).
+    Give every new app one. It relies on the `.monitor-site` markup: look after an upgrade.
   - **Ko-fi card** (RPCU tab, under the clock): `html` widget, one link to
     `ko-fi.com/banhcanh2006`, styled by `.kofi*` in `document.head`; no Ko-fi script or
     remote image. The footer repeats the link, since phones hide the small column behind
