@@ -79,6 +79,11 @@ spec:
             # everyone else is not signed out every few hours.
             - name: SSO_SCOPES
               value: "email profile offline_access"
+            # Zitadel puts every app of the project, and the project itself, in
+            # the token's audience; the default refuses any but our own. Ours
+            # must still be there. All of them are 18-digit IDs.
+            - name: SSO_AUDIENCE_TRUSTED
+              value: "^[0-9]{18}$"
             - name: SSO_CLIENT_ID
               valueFrom:
                 secretKeyRef:

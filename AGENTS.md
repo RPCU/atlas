@@ -481,6 +481,8 @@ with `kustomize.toolkit.fluxcd.io/prune: disabled`):
     user). They get an account on first login and choose a **master password**, which encrypts the vault in the browser:
     **nobody can reset or recover it**, not even with the database. `offline_access` keeps the
     session tied to Zitadel's (disabling a user there ends their access).
+  - `SSO_AUDIENCE_TRUSTED` must accept the IDs of the project's other apps: Zitadel lists them all
+    in the token ("is not a trusted audience" at login otherwise).
   - **No admin page** (`ADMIN_TOKEN` unset on purpose): settings are the env vars. No SMTP, so
     no emails.
   - Login rate limit is loose because all clients share the gateway's address (see `deploy.yaml`).
