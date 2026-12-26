@@ -23,7 +23,9 @@ spec:
     orgId: "369994019545117645"
     postLogoutRedirectUris:
       - "*"
-    projectId: "370001231784969038" # public
+    # Only people given a role in this project. Never "public": every GitHub
+    # account gets into that one, and could create a vault here.
+    projectId: "370001231734928333" # administration
     redirectUris:
       - https://vaultwarden.rpcu.io/identity/connect/oidc-signin
     responseTypes:
