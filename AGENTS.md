@@ -583,6 +583,9 @@ with `kustomize.toolkit.fluxcd.io/prune: disabled`):
     `Name | short description` (about 30 characters, plain words) and a script in
     `document.head` splits them; it also words the status (`Online`, `Down`, `Not answering`).
     Give every new app one. It relies on the `.monitor-site` markup: look after an upgrade.
+  - **"New here?" box** (RPCU tab, top, under the announcements): `html` widget (`.welcome`), three
+    steps for newcomers. Open on the first visit; a script in `document.head` keeps the
+    visitor's choice in localStorage (`rpcu-welcome`). Keep it true when sign-in changes.
   - **Ko-fi card** (RPCU tab, under the clock): `html` widget, one link to
     `ko-fi.com/banhcanh2006`, styled by `.kofi*` in `document.head`; no Ko-fi script or
     remote image. The footer repeats the link, since phones hide the small column behind
