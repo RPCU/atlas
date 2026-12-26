@@ -32,4 +32,5 @@ resources:
   - oidc-volsync-ui.yaml
   - oidc-tally.yaml
   - oidc-announce.yaml
+  - oidc-party.yaml
   - oidc-openchoreo-thunderid.yaml

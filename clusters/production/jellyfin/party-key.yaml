@@ -1,0 +1,50 @@
+# Key between RPCU Party (hestia) and its small plugin in Jellyfin, generated
+# once here. It opens the plugin's routes and nothing else in Jellyfin.
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: party-bridge
+spec:
+  length: 48
+  digits: 10
+  symbols: 0
+  noUpper: false
+  allowRepeat: true
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: party-bridge
+spec:
+  refreshInterval: "0"
+  target:
+    name: party-bridge
+    template:
+      data:
+        key: "{{ .password }}"
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: party-bridge
+---
+# To Vault, where hestia's SecretReference `party` reads it.
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: party-bridge
+spec:
+  refreshInterval: 1h
+  secretStoreRefs:
+    - name: vault-backend
+      kind: ClusterSecretStore
+  selector:
+    secret:
+      name: party-bridge
+  data:
+    - match:
+        secretKey: key
+        remoteRef:
+          remoteKey: secrets-production/party/bridge
+          property: key
