@@ -489,6 +489,10 @@ with `kustomize.toolkit.fluxcd.io/prune: disabled`):
     without an invite, with its default role (Member), not as admins (`joinWorkspace` in
     `login.js`). Everyone else needs an invite. Members can read and delete all records.
     Leaving the group removes nothing: also remove the person in Twenty.
+  - **Gmail and Google Calendar sync**: `AUTH_GOOGLE_CLIENT_*` is a real Google OAuth client
+    (Vault `secrets-production/twenty/google`), so `login.js` gives the login its own
+    `ZITADEL_CLIENT_*`. Google refuses `.lan` return addresses: the public
+    `twenty.rpcu.io` only forwards that one path to the internal address.
   - `cnpg.yaml` - CNPG `Cluster` `twenty-postgres` (2 instances, 5Gi, Postgres 18.7:
     upstream tests with 16).
   - `secrets.yaml` - generated once: `twenty-db` and `twenty-app` (`encryptionKey`; losing
@@ -729,6 +733,7 @@ KV-v2 mount `secrets-production`). Paths in use:
 - `secrets-production/volsync/garage` — Garage `access-key-id`/`secret-access-key`, its self-signed `ca.crt`, and `restic-password` (**populate out of band**; the password must also be kept outside Vault, backups are unreadable without it)
 - `secrets-production/volsync-ui/oidc` — `clientId`/`clientSecret` of the VolSync UI's login (PushSecret `volsync-ui-oidc`, ns `zitadel`)
 - `secrets-production/tally/oidc` — `clientId`/`clientSecret` of Tally's login (PushSecret `tally-oidc`, ns `zitadel`)
+- `secrets-production/twenty/google` — `clientId`/`clientSecret` of the Google OAuth client for Twenty's Gmail and Calendar sync (**populate out of band**; Twenty does not start without it)
 - `secrets-production/twenty/{db,oidc,app}` — **PushSecrets only** (backups of the generated Twenty DB password and encryption key and its Zitadel client). Nothing to populate
 - `secrets-production/actual/oidc` — `clientId`/`clientSecret` of Actual Budget's login (PushSecret `actual-oidc`, ns `actual`)
 - `secrets-production/announce/oidc` — the same for the announcements app (PushSecret `announce-oidc`, ns `zitadel`)

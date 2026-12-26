@@ -24,3 +24,31 @@ spec:
       backendRefs:
         - name: twenty
           port: 3000
+---
+# Public, but only sends the browser back to the internal address after someone
+# connects their Google account: Google refuses to return to a .lan address.
+# Nothing of Twenty is reachable here; every other path has no route.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: twenty-google-return
+spec:
+  parentRefs:
+    - name: https-external
+      namespace: kgateway-system
+      sectionName: https
+  hostnames:
+    - "twenty.rpcu.io"
+  rules:
+    - matches:
+        - path:
+            type: Exact
+            value: /auth/google-apis/get-access-token
+          method: GET
+      filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            hostname: twenty.production.rpcu.lan
+            port: 443
+            statusCode: 302

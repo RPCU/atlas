@@ -77,20 +77,37 @@ spec:
               value: "false"
             - name: AUTH_GOOGLE_ENABLED
               value: "true"
+            # Google's own client, for the Gmail and Calendar sync only. The login
+            # uses ZITADEL_CLIENT_* below.
             - name: AUTH_GOOGLE_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: twenty-google
+                  key: clientId
+            - name: AUTH_GOOGLE_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: twenty-google
+                  key: clientSecret
+            - name: AUTH_GOOGLE_CALLBACK_URL
+              value: "https://twenty.production.rpcu.lan/auth/google/redirect"
+            - name: AUTH_GOOGLE_APIS_CALLBACK_URL
+              # Google refuses .lan addresses: httproute.yaml forwards this one here.
+              value: "https://twenty.rpcu.io/auth/google-apis/get-access-token"
+            - name: MESSAGING_PROVIDER_GMAIL_ENABLED
+              value: "true"
+            - name: CALENDAR_PROVIDER_GOOGLE_ENABLED
+              value: "true"
+            - name: ZITADEL_CLIENT_ID
               valueFrom:
                 secretKeyRef:
                   name: twenty-oidc
                   key: attribute.client_id
-            - name: AUTH_GOOGLE_CLIENT_SECRET
+            - name: ZITADEL_CLIENT_SECRET
               valueFrom:
                 secretKeyRef:
                   name: twenty-oidc
                   key: attribute.client_secret
-            - name: AUTH_GOOGLE_CALLBACK_URL
-              value: "https://twenty.production.rpcu.lan/auth/google/redirect"
-            - name: AUTH_GOOGLE_APIS_CALLBACK_URL
-              value: "https://twenty.production.rpcu.lan/auth/google-apis/get-access-token"
             - name: ZITADEL_ISSUER
               value: "https://rpcu-gabeck.eu1.zitadel.cloud"
             # Joins the workspace at login, as a normal member. Others need an invite:

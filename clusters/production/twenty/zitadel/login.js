@@ -29,7 +29,16 @@ function edit(file, edits) {
   fs.writeFileSync(file, text);
 }
 
+// AUTH_GOOGLE_CLIENT_* stay Google's own: the Gmail and Calendar sync uses them.
 edit(`${dist}/engine/core-modules/auth/strategies/google.auth.strategy.js`, [
+  [
+    "twentyConfigService.get('AUTH_GOOGLE_CLIENT_ID')",
+    "process.env.ZITADEL_CLIENT_ID",
+  ],
+  [
+    "twentyConfigService.get('AUTH_GOOGLE_CLIENT_SECRET')",
+    "process.env.ZITADEL_CLIENT_SECRET",
+  ],
   [
     "            passReqToCallback: true\n",
     `            passReqToCallback: true,
