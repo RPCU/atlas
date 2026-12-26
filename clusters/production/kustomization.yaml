@@ -33,6 +33,6 @@ resources:
   - dawarich
   - airtrail
   - twenty
+  - actual
   - glance
   - garage-ui
-  - actual

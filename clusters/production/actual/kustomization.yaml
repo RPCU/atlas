@@ -3,8 +3,14 @@ kind: Kustomization
 namespace: actual
 resources:
   - namespace.yaml
-  - pushsecret.yaml
-  - pvc.yaml
   - deploy.yaml
-  - service.yaml
   - httproute.yaml
+  - pvc.yaml
+# Images are stored as *.img: Flux drops *.png from the source artifact.
+configMapGenerator:
+  - name: actual-portal
+    files:
+      - portal/Caddyfile
+      - portal/index.html
+      - logo.png=portal/logo.img
+      - favicon.png=portal/favicon.img

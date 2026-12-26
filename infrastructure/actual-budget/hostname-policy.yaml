@@ -1,7 +1,9 @@
 # Only namespace `actual-<name>` (an ActualBudget instance) may serve
 # `<name>.actual.production.rpcu.lan`. Covers routes, ListenerSets and Gateways,
-# so nothing else on the cluster can take an instance's hostname, and
-# wildcards under actual.production.rpcu.lan are refused.
+# so nothing else on the cluster can take an instance's hostname. The apex
+# actual.production.rpcu.lan belongs to namespace `actual` (the portal that
+# redirects to an instance; no instance can be named so its namespace is
+# `actual`). Wildcards under it are refused everywhere.
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
@@ -27,14 +29,15 @@ spec:
         : object.spec.?hostnames.orValue([])
     - name: allowed
       expression: >-
-        request.namespace.startsWith('actual-')
+        request.namespace == 'actual'
+        ? 'actual.production.rpcu.lan'
+        : request.namespace.startsWith('actual-')
         ? request.namespace.substring(7) + '.actual.production.rpcu.lan'
         : ''
   validations:
     - expression: >-
         variables.hostnames.all(h,
           !(h == 'actual.production.rpcu.lan' || h.endsWith('.actual.production.rpcu.lan'))
-          || h == 'actual.production.rpcu.lan' && request.namespace == 'actual'
           || h == variables.allowed)
       messageExpression: >-
         'hostnames under actual.production.rpcu.lan are reserved: namespace '

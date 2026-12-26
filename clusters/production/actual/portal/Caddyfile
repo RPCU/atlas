@@ -1,0 +1,55 @@
+# actual.production.rpcu.lan: asks for a server name and sends the visitor to
+# https://<name>.actual.production.rpcu.lan with a 301. Only names that are
+# valid ActualBudget names (DNS label, max 30 chars) are redirected, so the
+# redirect can never point outside actual.production.rpcu.lan.
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+:8080 {
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		Content-Security-Policy "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'self' https://*.actual.production.rpcu.lan; frame-ancestors 'none'; base-uri 'none'"
+	}
+
+	handle /health {
+		respond "ok" 200
+	}
+
+	# GET /go?name=<name>. The form lowercases the name; without JavaScript
+	# upper case is accepted too (host names are case-insensitive).
+	@valid {
+		path /go
+		expression `{query.name}.matches("(?i)^[a-z0-9]([-a-z0-9]{0,28}[a-z0-9])?$")`
+	}
+	handle @valid {
+		redir https://{query.name}.actual.production.rpcu.lan/ 301
+	}
+	handle /go {
+		header Cache-Control no-store
+		# "*" is required: a first argument starting with / is read as a matcher.
+		redir * /?invalid 302
+	}
+
+	@images path /logo.png /favicon.png
+	handle @images {
+		header Cache-Control "max-age=86400"
+		root * /portal
+		file_server
+	}
+
+	handle / {
+		header Cache-Control no-cache
+		root * /portal
+		rewrite * /index.html
+		file_server
+	}
+
+	handle {
+		redir * / 302
+	}
+}

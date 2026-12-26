@@ -1,9 +1,12 @@
-# Actual's server-files (account.sqlite: users, sessions, bank-sync secrets)
-# and user-files (one blob per budget). Local Cinder volume, not NFS: SQLite.
+# Data of the old shared Actual server (removed). Kept so its budgets can still
+# be recovered: Flux never prunes it. To drop it, delete this file, then
+# `kubectl -n actual delete pvc actual-data`.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: actual-data
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   accessModes:
     - ReadWriteOnce

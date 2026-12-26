@@ -32,4 +32,3 @@ resources:
   - oidc-tally.yaml
   - oidc-announce.yaml
   - oidc-openchoreo-thunderid.yaml
-  - oidc-actual.yaml

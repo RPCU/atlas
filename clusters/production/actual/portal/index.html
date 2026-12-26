@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Actual Budget · RPCU</title>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: hsl(222 44% 11%);
+        --card: hsl(222 40% 16.5%);
+        --line: hsl(222 30% 26%);
+        --text: hsl(215 35% 90%);
+        --dim: hsl(217 20% 68%);
+        --primary: hsl(199 76% 58%);
+        --on-primary: hsl(222 50% 9%);
+        --bad: hsl(352 80% 69%);
+      }
+      @media (prefers-color-scheme: light) {
+        :root {
+          color-scheme: light;
+          --bg: hsl(212 40% 95%);
+          --card: #fff;
+          --line: hsl(214 28% 84%);
+          --text: hsl(220 40% 17%);
+          --dim: hsl(218 18% 40%);
+          --primary: hsl(219 52% 34%);
+          --on-primary: #fff;
+          --bad: hsl(352 70% 42%);
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+      main {
+        width: 100%;
+        max-width: 420px;
+        padding: 32px 28px;
+        border-radius: 16px;
+        border: 1px solid var(--line);
+        background: var(--card);
+        text-align: center;
+      }
+      img {
+        width: 64px;
+        height: 64px;
+      }
+      h1 {
+        margin: 12px 0 4px;
+        font-size: 1.5rem;
+      }
+      p {
+        margin: 0 0 20px;
+        color: var(--dim);
+      }
+      .field {
+        display: flex;
+        align-items: center;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        overflow: hidden;
+        background: var(--bg);
+      }
+      .field:focus-within {
+        border-color: var(--primary);
+      }
+      input {
+        flex: 1;
+        min-width: 0;
+        padding: 12px;
+        border: 0;
+        outline: 0;
+        background: transparent;
+        color: var(--text);
+        font: inherit;
+        text-align: right;
+      }
+      .suffix {
+        padding-right: 12px;
+        color: var(--dim);
+        white-space: nowrap;
+      }
+      button {
+        width: 100%;
+        margin-top: 16px;
+        padding: 12px;
+        border: 0;
+        border-radius: 10px;
+        background: var(--primary);
+        color: var(--on-primary);
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .error {
+        min-height: 1.5em;
+        margin: 10px 0 0;
+        color: var(--bad);
+        font-size: 0.9rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="/logo.png" alt="RPCU" />
+      <h1>Actual Budget</h1>
+      <p>Each person has their own server. Enter its name to open it.</p>
+      <form id="go" action="/go" method="get" novalidate>
+        <label class="field">
+          <input
+            id="name"
+            name="name"
+            placeholder="name"
+            aria-label="Server name"
+            autocomplete="off"
+            autocapitalize="none"
+            spellcheck="false"
+            maxlength="80"
+            required
+            autofocus
+          />
+          <span class="suffix">.actual.production.rpcu.lan</span>
+        </label>
+        <button type="submit">Open</button>
+        <div class="error" id="error" role="alert"></div>
+      </form>
+    </main>
+    <script>
+      // Same rule as the ActualBudget name: DNS label, at most 30 characters.
+      const valid = /^[a-z0-9]([-a-z0-9]{0,28}[a-z0-9])?$/;
+      const form = document.getElementById("go");
+      const input = document.getElementById("name");
+      const error = document.getElementById("error");
+      const message =
+        "Use lowercase letters, digits and dashes (30 characters at most).";
+      if (new URLSearchParams(location.search).has("invalid")) {
+        error.textContent = message;
+      }
+      try {
+        input.value = localStorage.getItem("actual-name") || "";
+      } catch (e) {}
+      form.addEventListener("submit", (event) => {
+        // Accept a pasted address too: https://alice.actual.production.rpcu.lan/
+        const name = input.value
+          .trim()
+          .toLowerCase()
+          .replace(/^https?:\/\//, "")
+          .replace(/\.actual\.production\.rpcu\.lan.*$/, "")
+          .replace(/\/.*$/, "");
+        if (!valid.test(name)) {
+          event.preventDefault();
+          error.textContent = message;
+          return;
+        }
+        input.value = name;
+        try {
+          localStorage.setItem("actual-name", name);
+        } catch (e) {}
+      });
+    </script>
+  </body>
+</html>

@@ -18,4 +18,3 @@ resources:
   - jellyfin.yaml
   - tally.yaml
   - announce.yaml
-  - actual.yaml

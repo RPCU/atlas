@@ -1,8 +1,9 @@
-kind: Namespace
+# Serves the actual.production.rpcu.lan portal (pick your Actual server).
+# Kept on prune: the PVC actual-data of the old shared server also lives here
+# until it is deleted by hand.
 apiVersion: v1
+kind: Namespace
 metadata:
   name: actual
   annotations:
-    # Keep the namespace (and the budgets volume) even if the actual dir is
-    # removed from Git, mirroring the other app namespaces.
     kustomize.toolkit.fluxcd.io/prune: disabled
