@@ -1,7 +1,7 @@
-# actual.production.rpcu.lan: asks for a server name and sends the visitor to
-# https://<name>.actual.production.rpcu.lan with a 301. Only names that are
-# valid ActualBudget names (DNS label, max 30 chars) are redirected, so the
-# redirect can never point outside actual.production.rpcu.lan.
+# actual.production.rpcu.lan: lists the existing per-user Actual servers and
+# links to https://<name>.actual.production.rpcu.lan. The page (index.html)
+# fetches /instances, which Caddy answers from the Kubernetes API on every
+# request, with the pod's ServiceAccount (get/list on actualbudgets only).
 {
 	admin off
 	auto_https off
@@ -13,26 +13,36 @@
 		-Server
 		X-Content-Type-Options nosniff
 		Referrer-Policy no-referrer
-		Content-Security-Policy "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'self' https://*.actual.production.rpcu.lan; frame-ancestors 'none'; base-uri 'none'"
+		Content-Security-Policy "default-src 'none'; connect-src 'self'; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"
 	}
 
 	handle /health {
 		respond "ok" 200
 	}
 
-	# GET /go?name=<name>. The form lowercases the name; without JavaScript
-	# upper case is accepted too (host names are case-insensitive).
-	@valid {
-		path /go
-		expression `{query.name}.matches("(?i)^[a-z0-9]([-a-z0-9]{0,28}[a-z0-9])?$")`
+	# GET /instances: the ActualBudget list as `kubectl get actualbudget`
+	# shows it (Table columns only, no object). The client chooses neither the
+	# path nor the query.
+	@instances {
+		method GET
+		path /instances
 	}
-	handle @valid {
-		redir https://{query.name}.actual.production.rpcu.lan/ 301
-	}
-	handle /go {
+	handle @instances {
 		header Cache-Control no-store
-		# "*" is required: a first argument starting with / is read as a matcher.
-		redir * /?invalid 302
+		rewrite * /apis/rpcu.io/v1alpha1/actualbudgets?includeObject=None
+		reverse_proxy https://kubernetes.default.svc {
+			header_up Host kubernetes.default.svc
+			header_up Authorization "Bearer {file./var/run/secrets/kubernetes.io/serviceaccount/token}"
+			header_up Accept "application/json;as=Table;v=v1;g=meta.k8s.io"
+			header_up -Cookie
+			header_up -Impersonate-*
+			header_down -Audit-Id
+			header_down -X-Kubernetes-*
+			transport http {
+				tls_server_name kubernetes.default.svc
+				tls_trust_pool file /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+			}
+		}
 	}
 
 	@images path /logo.png /favicon.png
