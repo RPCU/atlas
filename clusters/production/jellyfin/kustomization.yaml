@@ -10,6 +10,7 @@ resources:
   - custom-css-cm.yaml
   - pvc.yaml
   - pushsecret-oidc.yaml
+  - party-key.yaml
 configMapGenerator:
   # RPCU theme, logos and the script installing them (a change rolls the pod).
   # PNGs are stored as *.img: Flux source-controller drops *.png from the artifact.
