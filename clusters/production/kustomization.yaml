@@ -33,6 +33,7 @@ resources:
   - dawarich
   - airtrail
   - twenty
+  - vaultwarden
   - actual
   - glance
   - garage-ui

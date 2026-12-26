@@ -1,0 +1,22 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: vaultwarden
+resources:
+  - namespace.yaml
+  - secrets.yaml
+  - pushsecret.yaml
+  - cnpg.yaml
+  - pvc.yaml
+  - deploy.yaml
+  - service.yaml
+  - httproute.yaml
+configMapGenerator:
+  # RPCU theme and icons (a change restarts Vaultwarden). PNGs are stored as
+  # *.img: Flux source-controller drops *.png from the artifact.
+  - name: vaultwarden-branding
+    files:
+      - user.vaultwarden.scss.hbs=branding/rpcu.scss.hbs
+      - favicon.png=branding/favicon.img
+      - logo.png=branding/icon-192.img
+      - icon-512.png=branding/icon-512.img
+      - touch-icon.png=branding/touch-icon.img

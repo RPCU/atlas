@@ -228,6 +228,10 @@ pages:
               - title: AirTrail
                 url: https://airtrail.rpcu.io
                 icon: mdi:airplane
+              - title: Vaultwarden
+                url: https://vaultwarden.rpcu.io
+                check-url: https://vaultwarden.rpcu.io/alive
+                icon: di:vaultwarden
               - title: ntfy
                 url: https://ntfy.rpcu.io
                 icon: di:ntfy

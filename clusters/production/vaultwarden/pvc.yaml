@@ -1,0 +1,11 @@
+# Attachments, Sends, cached site icons, and the key that signs login tokens.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: vaultwarden-data
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi
