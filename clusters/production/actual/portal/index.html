@@ -111,6 +111,13 @@
         color: var(--bad);
         font-size: 0.9rem;
       }
+      .help {
+        margin: 4px 0 0;
+        font-size: 0.9rem;
+      }
+      a {
+        color: var(--primary);
+      }
     </style>
   </head>
   <body>
@@ -137,6 +144,10 @@
         <button type="submit">Open</button>
         <div class="error" id="error" role="alert"></div>
       </form>
+      <p class="help">
+        No server yet?
+        <a href="https://docs.rpcu.io/services/actual-budget">How to get one</a>
+      </p>
     </main>
     <script>
       // Same rule as the ActualBudget name: DNS label, at most 30 characters.
