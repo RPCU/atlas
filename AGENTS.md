@@ -476,9 +476,9 @@ with `kustomize.toolkit.fluxcd.io/prune: disabled`):
   - `deploy.yaml` - image `vaultwarden/server:<version>-alpine`, port 8080, 1 replica, Recreate,
     uid 1000, read-only root filesystem. PVC `vaultwarden-data` (5Gi, attachments and the token
     signing key) at `/data`. `/alive` also checks the database.
-  - **Login**: Zitadel only (`SSO_ONLY`, sign-ups off), project "administration": only people
-    given a role there (`rpcu-admin`). Not "public", which lets in every GitHub account. They
-    get an account on first login and choose a **master password**, which encrypts the vault in the browser:
+  - **Login**: Zitadel only (`SSO_ONLY`, sign-ups off), project "public" (user's choice:
+    open to external people, so any GitHub account can create a vault; storage is capped per
+    user). They get an account on first login and choose a **master password**, which encrypts the vault in the browser:
     **nobody can reset or recover it**, not even with the database. `offline_access` keeps the
     session tied to Zitadel's (disabling a user there ends their access).
   - **No admin page** (`ADMIN_TOKEN` unset on purpose): settings are the env vars. No SMTP, so
