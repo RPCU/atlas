@@ -1,6 +1,5 @@
 # Serves the actual.production.rpcu.lan portal (pick your Actual server).
-# Kept on prune: the PVC actual-data of the old shared server also lives here
-# until it is deleted by hand.
+# Kept on prune.
 apiVersion: v1
 kind: Namespace
 metadata:
