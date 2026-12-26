@@ -43,7 +43,8 @@ spec:
           resources:
             requests:
               memory: 768Mi
-              cpu: 100m
+              # Its share when the worker is busy: at 100m a start took 6-7 min.
+              cpu: 400m
             limits:
               memory: 2Gi
           ports:
@@ -134,7 +135,7 @@ spec:
           resources:
             requests:
               memory: 512Mi
-              cpu: 50m
+              cpu: 100m
             limits:
               memory: 1536Mi
           env: *env
