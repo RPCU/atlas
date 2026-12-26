@@ -18,6 +18,7 @@ configMapGenerator:
     files:
       - apply.sh=branding/apply.sh
       - rpcu.css=branding/rpcu.css
+      - rpcu.js=branding/rpcu.js
       - icon.png=branding/icon.img
       - banner.png=branding/banner.img
       - touch-icon.png=branding/touch-icon.img
