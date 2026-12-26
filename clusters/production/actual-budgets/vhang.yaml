@@ -1,0 +1,7 @@
+apiVersion: rpcu.io/v1alpha1
+kind: ActualBudget
+metadata:
+  name: vhang
+spec:
+  storage: 5Gi
+  backupSchedule: "15 23 * * *" # UTC: 00:15 in Paris (01:15 in summer)

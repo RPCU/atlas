@@ -12,3 +12,4 @@
 # instance is Ready. Removing a file does not delete the instance (prune off).
 resources:
   - aamoyel.yaml
+  - vhang.yaml
