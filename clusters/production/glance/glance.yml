@@ -85,6 +85,11 @@ document:
       .announce-body { display: block; margin-top: 4px; line-height: 1.5; white-space: pre-line; }
       .announce-when { display: block; margin-top: 6px; }
       a.announce:hover, a.announce:focus-visible { border-color: var(--tone); }
+      /* Status lists: "Name | description" titles, split by the script below */
+      .site-desc { display: block; margin: 1px 0 2px; line-height: 1.35; color: var(--color-text-base); }
+      .monitor-site { align-items: flex-start; }
+      .monitor-site-icon { top: .2rem; }
+      .monitor-site-status-icon { margin-top: .2rem; }
       @media (prefers-reduced-motion: reduce) {
         .kofi, .kofi-btn { transition: none; } .kofi:hover, .kofi:focus-visible { transform: none; }
         .kofi-bowl i { animation: none; opacity: .3; } }
@@ -120,6 +125,30 @@ document:
       }).observe(root, { childList: true, subtree: true });
       check();
       setInterval(check, 60000);
+    })();
+    </script>
+    <script>
+    // The monitor widget has no description field: titles are written
+    // "Name | description" and split here, before they are painted. The status
+    // is put in plain words; the code or error stays in the tooltip.
+    (function () {
+      var words = { "OK": "Online", "ERROR": "Down", "Timed Out": "Not answering" };
+      function dress() {
+        document.querySelectorAll(".monitor-site a:not([data-split])").forEach(function (a) {
+          a.dataset.split = "1";
+          var parts = a.textContent.split(" | ");
+          if (parts.length > 1) {
+            a.textContent = parts.shift();
+            var d = document.createElement("span");
+            d.className = "site-desc size-h5";
+            d.textContent = parts.join(" | ");
+            a.after(d);
+          }
+          var li = a.parentElement.querySelector("ul > li");
+          if (li) li.textContent = words[li.textContent.trim()] || li.textContent;
+        });
+      }
+      new MutationObserver(dress).observe(document.documentElement, { childList: true, subtree: true });
     })();
     </script>
 
@@ -204,55 +233,55 @@ pages:
             title: Apps
             cache: 1m
             sites:
-              - title: Jellyfin
+              - title: Jellyfin | Watch films, series and anime
                 url: https://jellyfin.rpcu.io
                 icon: di:jellyfin
-              - title: Seerr
+              - title: Seerr | Request films and series
                 url: https://seerr.rpcu.io
                 icon: di:jellyseerr
-              - title: Jellysweep
+              - title: Jellysweep | Choose what gets cleaned up
                 url: https://jellysweep.rpcu.io
                 icon: si:jellyfin
-              - title: Omnibus
+              - title: Omnibus | Find and request comics and manga
                 url: https://omnibus.rpcu.io
                 icon: mdi:book-open-page-variant
-              - title: Komga
+              - title: Komga | Read comics, manga and books
                 url: https://komga.rpcu.io
                 icon: di:komga
-              - title: SparkyFitness
+              - title: SparkyFitness | Track meals, workouts and weight
                 url: https://fit.rpcu.io
                 icon: mdi:dumbbell
-              - title: Dawarich
+              - title: Dawarich | Map of the places you have been
                 url: https://dawarich.rpcu.io
                 icon: mdi:map-marker-path
-              - title: AirTrail
+              - title: AirTrail | Log of your flights
                 url: https://airtrail.rpcu.io
                 icon: mdi:airplane
-              - title: Vaultwarden
+              - title: Vaultwarden | Your passwords, on all devices
                 url: https://vaultwarden.rpcu.io
                 check-url: https://vaultwarden.rpcu.io/alive
-                icon: di:vaultwarden
-              - title: ntfy
+                icon: auto-invert di:vaultwarden
+              - title: ntfy | Notifications on your phone
                 url: https://ntfy.rpcu.io
                 icon: di:ntfy
-              - title: zot registry
+              - title: zot registry | Container images we publish
                 url: https://zot.rpcu.io
                 # lists for real: the web page also answers when zot hangs
                 check-url: https://zot.rpcu.io/v2/_catalog?n=1
                 icon: mdi:docker
-              - title: Chihiro
+              - title: Chihiro | Kubernetes clusters
                 url: https://chihiro.rpcu.io
                 icon: mdi:application
                 alt-status-codes: [401]
               # Hosted outside the production cluster
-              - title: NetBird
+              - title: NetBird | VPN to reach the internal services
                 url: https://netbird.rpcu.io
                 icon: di:netbird
-              - title: Docs
+              - title: Docs | How RPCU is built and how to use it
                 url: https://docs.rpcu.io
                 icon: mdi:book-open-variant
               # Not ours: Zitadel Cloud tenant (SSO for every app)
-              - title: Zitadel
+              - title: Zitadel | Your RPCU account
                 url: https://rpcu-gabeck.eu1.zitadel.cloud/ui/console
                 icon: di:zitadel
 
@@ -404,15 +433,15 @@ pages:
             css-class: rpcu-internal
             cache: 1m
             sites:
-              - title: Actual (budgets)
+              - title: Actual (budgets) | Plan and follow your budget
                 url: https://actual.production.rpcu.lan
                 check-url: https://actual.production.rpcu.lan/health
                 icon: di:actual-budget
-              - title: Tally (shared bills)
+              - title: Tally (shared bills) | Split bills and see who has paid
                 url: https://tally.production.rpcu.lan
                 check-url: https://tally.production.rpcu.lan/healthz
                 icon: mdi:receipt-text-check
-              - title: Twenty
+              - title: Twenty | Contacts and companies (CRM)
                 url: https://twenty.production.rpcu.lan
                 check-url: https://twenty.production.rpcu.lan/healthz
                 icon: mdi:handshake
@@ -421,37 +450,37 @@ pages:
             css-class: rpcu-internal
             cache: 1m
             sites:
-              - title: OpenStack (Horizon)
+              - title: OpenStack (Horizon) | Virtual machines and networks
                 url: https://os.rpcu.vpn
                 icon: di:openstack
-              - title: Ceph
+              - title: Ceph | Storage health and usage
                 url: https://ceph.rpcu.vpn
                 icon: di:ceph
-              - title: Backups (VolSync)
+              - title: Backups (VolSync) | See and restore app backups
                 url: https://volsync.production.rpcu.lan
                 check-url: https://volsync.production.rpcu.lan/healthz
                 icon: mdi:backup-restore
-              - title: Announcements
+              - title: Announcements | Messages on this homepage
                 url: https://announce.production.rpcu.lan
                 check-url: https://announce.production.rpcu.lan/healthz
                 icon: mdi:bullhorn
-              - title: Garage (backups)
+              - title: Garage (backups) | Storage that holds the backups
                 url: https://garage.production.rpcu.lan
                 icon: di:garage
-              - title: Grafana
+              - title: Grafana | Metrics, logs and alerts
                 url: https://grafana.mgmt.rpcu.lan
                 icon: di:grafana
-              - title: Vault
+              - title: Vault | Secrets used by the infrastructure
                 url: https://vault.mgmt.rpcu.lan
                 icon: di:hashicorp-vault
-              - title: OpenChoreo console
+              - title: OpenChoreo console | Build and deploy our own apps
                 url: https://console.platform.rpcu.lan
                 icon: di:backstage
-              - title: ThunderID
+              - title: ThunderID | Sign-in for OpenChoreo
                 url: https://thunderid.platform.rpcu.lan
                 icon: mdi:shield-account
                 alt-status-codes: [401]
-              - title: Chihiro (mgmt)
+              - title: Chihiro (mgmt) | Kubernetes clusters (internal)
                 url: https://chihiro.mgmt.rpcu.lan
                 icon: mdi:application
                 alt-status-codes: [401]
@@ -460,22 +489,22 @@ pages:
             css-class: rpcu-internal
             cache: 1m
             sites:
-              - title: Radarr
+              - title: Radarr | Film library and downloads
                 url: https://radarr.production.rpcu.lan
                 icon: di:radarr
-              - title: Sonarr
+              - title: Sonarr | Series library and downloads
                 url: https://sonarr.production.rpcu.lan
                 icon: di:sonarr
-              - title: Prowlarr
+              - title: Prowlarr | Search sources for downloads
                 url: https://prowlarr.production.rpcu.lan
                 icon: di:prowlarr
-              - title: Bazarr
+              - title: Bazarr | Subtitles
                 url: https://bazarr.production.rpcu.lan
                 icon: di:bazarr
-              - title: qBittorrent
+              - title: qBittorrent | Download client
                 url: https://qbittorrent.production.rpcu.lan
                 icon: di:qbittorrent
-              - title: Jellystat
+              - title: Jellystat | Jellyfin viewing statistics
                 url: https://jellystat.production.rpcu.lan
                 icon: di:jellystat
           - type: bookmarks
