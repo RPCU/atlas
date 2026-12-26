@@ -32,7 +32,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: server
-          image: twentycrm/twenty:v2.75.0
+          image: twentycrm/twenty:v2.75.2
           command: ["/bin/sh", "-c"]
           args:
             - node /zitadel/login.js && exec /app/entrypoint.sh node dist/main
@@ -143,7 +143,7 @@ spec:
             - name: zitadel
               mountPath: /zitadel
         - name: worker
-          image: twentycrm/twenty:v2.75.0
+          image: twentycrm/twenty:v2.75.2
           # Starts once the server is up, so after its database migrations.
           command: ["/bin/sh", "-c"]
           args:
