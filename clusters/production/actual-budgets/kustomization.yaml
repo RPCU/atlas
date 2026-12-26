@@ -15,4 +15,5 @@
 # not delete the instance (prune off).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-resources: []
+resources:
+  - aamoyel.yaml
