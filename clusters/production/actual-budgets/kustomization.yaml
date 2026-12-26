@@ -10,4 +10,5 @@
 #
 # The first Zitadel user to log in becomes the owner: log in right after the
 # instance is Ready. Removing a file does not delete the instance (prune off).
-resources: []
+resources:
+  - aamoyel.yaml
