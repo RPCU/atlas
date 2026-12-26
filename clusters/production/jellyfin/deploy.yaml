@@ -24,11 +24,40 @@ spec:
     spec:
       terminationGracePeriodSeconds: 30
       automountServiceAccountToken: false
+      initContainers:
+        # RPCU Party's plugin, from github.com/RPCU/party (jellyfin-bridge/).
+        # Built for one Jellyfin version: bump it with the image below.
+        - name: party-bridge
+          image: zot.rpcu.io/public/party-bridge:99af68d6
+          command:
+            - sh
+            - -c
+            - |
+              d="/config/plugins/RPCU Party Bridge_1.0.0.0"
+              mkdir -p "$d" && cp /plugin/PartyBridge.dll "$d/"
+          securityContext:
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+          volumeMounts:
+            - name: config
+              mountPath: /config
       containers:
         - name: jellyfin
           env:
             - name: MALLOC_TRIM_THRESHOLD_
               value: '100000'
+            - name: PARTY_BRIDGE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: party-bridge
+                  key: key
+            # Older sign-in links name the sign-in plugin's provider only.
+            - name: PARTY_BRIDGE_PROVIDER
+              value: zitadel
             - name: DOTNET_SYSTEM_IO_DISABLESTATX
               value: '1'
           resources:
