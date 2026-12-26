@@ -310,6 +310,10 @@ pages:
               - title: AirTrail | Log of your flights
                 url: https://airtrail.rpcu.io
                 icon: mdi:airplane
+              - title: Party | Watch or listen together with friends
+                url: https://party.rpcu.io
+                check-url: https://party.rpcu.io/healthz
+                icon: mdi:party-popper
               - title: Vaultwarden | Your passwords, on all devices
                 url: https://vaultwarden.rpcu.io
                 check-url: https://vaultwarden.rpcu.io/alive

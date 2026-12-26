@@ -20,3 +20,4 @@ resources:
   - jellyfin.yaml
   - tally.yaml
   - announce.yaml
+  - party.yaml
