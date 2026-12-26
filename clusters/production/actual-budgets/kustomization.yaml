@@ -5,15 +5,10 @@
 #   metadata:
 #     name: alice # https://alice.actual.production.rpcu.lan
 #   spec:
-#     owner: alice@example.com # Zitadel email, one server per person
 #     storage: 5Gi
 #     backupSchedule: "3 6 * * *" # UTC, empty = no backup
 #
 # The first Zitadel user to log in becomes the owner: log in right after the
-# instance is Ready. An owner who already has a server is refused (the whole
-# `actual-budgets` apply fails until the file is fixed). Removing a file does
-# not delete the instance (prune off).
-apiVersion: kustomize.config.k8s.io/v1beta1
-kind: Kustomization
+# instance is Ready. Removing a file does not delete the instance (prune off).
 resources:
   - aamoyel.yaml

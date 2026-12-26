@@ -3,5 +3,4 @@ kind: Kustomization
 resources:
   - rbac.yaml
   - hostname-policy.yaml
-  - owner-policy.yaml
   - rgd.yaml

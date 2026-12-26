@@ -14,10 +14,9 @@
 #   - ExternalDNS (TXT registry, upsert-only) never overwrites a record it does
 #     not own.
 #
-# One server per person: `spec.owner` (the user's Zitadel email) is required,
-# and the `actual-budget-unique-owner` Kyverno policy (owner-policy.yaml)
-# refuses an instance whose owner already has one. `kubectl get actualbudget`
-# lists hostname, owner, storage, backup schedule and state.
+# The instance is named after the user (their pseudo); Actual makes the first
+# Zitadel login the server's owner. `kubectl get actualbudget` lists hostname,
+# storage, backup schedule and state.
 #
 # Deleting an instance deletes its namespace, so its volume and budgets. The
 # backup in Garage stays.
@@ -25,6 +24,10 @@ apiVersion: kro.run/v1alpha1
 kind: ResourceGraphDefinition
 metadata:
   name: actualbudget
+  annotations:
+    # Lets kro remove the `owner` field (a breaking change). Remove once the
+    # new schema is applied.
+    kro.run/allow-breaking-changes: "true"
 spec:
   schema:
     apiVersion: v1alpha1
@@ -41,9 +44,6 @@ spec:
       - name: Hostname
         type: string
         jsonPath: .status.hostname
-      - name: Owner
-        type: string
-        jsonPath: .spec.owner
       - name: Storage
         type: string
         jsonPath: .spec.storage
@@ -60,9 +60,6 @@ spec:
         type: date
         jsonPath: .metadata.creationTimestamp
     spec:
-      # Zitadel email of the person the server is for. Informational (Actual
-      # makes the first login the owner), but unique: one server per person.
-      owner: string | required=true pattern="^[^@ ]+@[^@ ]+$"
       # Volume size; can grow, never shrink.
       storage: string | default="5Gi"
       # Cron schedule (UTC) of the nightly VolSync backup to Garage; empty =

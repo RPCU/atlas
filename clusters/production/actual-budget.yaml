@@ -7,10 +7,9 @@ metadata:
 spec:
   interval: 10m0s
   # The RGD creates Zitadel clients and VolSync backups, and needs kro
-  # (argus Sveltos `kro` add-on); the owner policy needs Kyverno.
+  # (argus Sveltos `kro` add-on).
   dependsOn:
     - name: kro
-    - name: kyverno
     - name: crossplane-zitadel
     - name: volsync
   sourceRef:
