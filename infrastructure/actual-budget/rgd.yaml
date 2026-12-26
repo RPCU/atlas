@@ -24,10 +24,6 @@ apiVersion: kro.run/v1alpha1
 kind: ResourceGraphDefinition
 metadata:
   name: actualbudget
-  annotations:
-    # Lets kro remove the `owner` field (a breaking change). Remove once the
-    # new schema is applied.
-    kro.run/allow-breaking-changes: "true"
 spec:
   schema:
     apiVersion: v1alpha1
