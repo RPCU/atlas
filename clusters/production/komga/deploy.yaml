@@ -17,6 +17,10 @@ spec:
     metadata:
       labels:
         app: komga
+        # Ballast measures only: it reserved this app's peak (1.4Gi) all day,
+        # which kept room from others if a server is lost. The limit still
+        # allows the peak.
+        ballast.tightlinesoftware.com/mode: measure
     spec:
       securityContext:
         runAsUser: 1000

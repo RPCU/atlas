@@ -15,6 +15,10 @@ spec:
     metadata:
       labels:
         app: qbittorrent
+        # Ballast measures only: it reserved this app's peak (560Mi) all day,
+        # which kept room from others if a server is lost. The limit still
+        # allows the peak.
+        ballast.tightlinesoftware.com/mode: measure
     spec:
       securityContext:
         sysctls:
