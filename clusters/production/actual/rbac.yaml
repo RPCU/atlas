@@ -1,0 +1,27 @@
+# The portal lists the ActualBudget instances (names and readiness).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: actual-portal
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: actual-portal
+rules:
+  - apiGroups: ["rpcu.io"]
+    resources: ["actualbudgets"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: actual-portal
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: actual-portal
+subjects:
+  - kind: ServiceAccount
+    name: actual-portal
+    namespace: actual

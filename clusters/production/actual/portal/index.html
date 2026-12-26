@@ -66,56 +66,87 @@
         margin: 0 0 20px;
         color: var(--dim);
       }
-      .field {
-        display: flex;
-        align-items: center;
+      input {
+        width: 100%;
+        margin-bottom: 12px;
+        padding: 10px 12px;
         border: 1px solid var(--line);
         border-radius: 10px;
-        overflow: hidden;
-        background: var(--bg);
-      }
-      .field:focus-within {
-        border-color: var(--primary);
-      }
-      input {
-        flex: 1;
-        min-width: 0;
-        padding: 12px;
-        border: 0;
         outline: 0;
-        background: transparent;
+        background: var(--bg);
         color: var(--text);
         font: inherit;
-        text-align: right;
       }
-      .suffix {
-        padding-right: 12px;
-        color: var(--dim);
+      input:focus {
+        border-color: var(--primary);
+      }
+      ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        text-align: left;
+      }
+      li + li {
+        margin-top: 8px;
+      }
+      .row {
+        display: flex;
+        align-items: baseline;
+        padding: 12px 14px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--bg);
+        color: var(--text);
+        text-decoration: none;
+        overflow: hidden;
         white-space: nowrap;
       }
-      button {
-        width: 100%;
-        margin-top: 16px;
-        padding: 12px;
-        border: 0;
-        border-radius: 10px;
-        background: var(--primary);
-        color: var(--on-primary);
-        font: inherit;
+      a.row:hover,
+      a.row:focus {
+        border-color: var(--primary);
+        outline: 0;
+      }
+      .row.off {
+        opacity: 0.6;
+      }
+      b {
+        flex-shrink: 0;
         font-weight: 600;
+      }
+      .suffix,
+      .note {
+        color: var(--dim);
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .note {
+        margin-left: auto;
+        padding-left: 8px;
+        font-size: 0.85rem;
+      }
+      .status {
+        min-height: 1.5em;
+        margin: 0;
+        color: var(--dim);
+      }
+      .status.error {
+        color: var(--bad);
+      }
+      .status button {
+        margin-left: 6px;
+        padding: 2px 10px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--bg);
+        color: var(--text);
+        font: inherit;
         cursor: pointer;
       }
-      .error {
-        min-height: 1.5em;
-        margin: 10px 0 0;
-        color: var(--bad);
-        font-size: 0.9rem;
-      }
       .help {
-        margin: 4px 0 0;
+        margin: 20px 0 0;
         font-size: 0.9rem;
       }
-      a {
+      .help a {
         color: var(--primary);
       }
     </style>
@@ -124,63 +155,138 @@
     <main>
       <img src="/logo.png" alt="RPCU" />
       <h1>Actual Budget</h1>
-      <p>Each person has their own server. Enter its name to open it.</p>
-      <form id="go" action="/go" method="get" novalidate>
-        <label class="field">
-          <input
-            id="name"
-            name="name"
-            placeholder="name"
-            aria-label="Server name"
-            autocomplete="off"
-            autocapitalize="none"
-            spellcheck="false"
-            maxlength="80"
-            required
-            autofocus
-          />
-          <span class="suffix">.actual.production.rpcu.lan</span>
-        </label>
-        <button type="submit">Open</button>
-        <div class="error" id="error" role="alert"></div>
-      </form>
+      <p>Each person has their own server. Pick yours.</p>
+      <input
+        id="filter"
+        type="search"
+        placeholder="Filter"
+        aria-label="Filter servers"
+        autocomplete="off"
+        autocapitalize="none"
+        spellcheck="false"
+        hidden
+      />
+      <ul id="list"></ul>
+      <p class="status" id="status" role="status">Loading…</p>
+      <noscript>
+        <p class="status error">This page needs JavaScript.</p>
+      </noscript>
       <p class="help">
         No server yet?
         <a href="https://docs.rpcu.io/services/actual-budget">How to get one</a>
       </p>
     </main>
     <script>
+      // /instances is the ActualBudget list from the Kubernetes API, in the
+      // Table format of `kubectl get actualbudget` (see Caddyfile).
+      const SUFFIX = ".actual.production.rpcu.lan";
       // Same rule as the ActualBudget name: DNS label, at most 30 characters.
       const valid = /^[a-z0-9]([-a-z0-9]{0,28}[a-z0-9])?$/;
-      const form = document.getElementById("go");
-      const input = document.getElementById("name");
-      const error = document.getElementById("error");
-      const message =
-        "Use lowercase letters, digits and dashes (30 characters at most).";
-      if (new URLSearchParams(location.search).has("invalid")) {
-        error.textContent = message;
-      }
-      try {
-        input.value = localStorage.getItem("actual-name") || "";
-      } catch (e) {}
-      form.addEventListener("submit", (event) => {
-        // Accept a pasted address too: https://alice.actual.production.rpcu.lan/
-        const name = input.value
-          .trim()
-          .toLowerCase()
-          .replace(/^https?:\/\//, "")
-          .replace(/\.actual\.production\.rpcu\.lan.*$/, "")
-          .replace(/\/.*$/, "");
-        if (!valid.test(name)) {
-          event.preventDefault();
-          error.textContent = message;
-          return;
-        }
-        input.value = name;
+      const list = document.getElementById("list");
+      const status = document.getElementById("status");
+      const filter = document.getElementById("filter");
+      let servers = [];
+
+      function last() {
         try {
-          localStorage.setItem("actual-name", name);
-        } catch (e) {}
+          return localStorage.getItem("actual-name");
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function parse(table) {
+        const columns = (table.columnDefinitions || []).map((c) => c.name);
+        const name = columns.indexOf("Name");
+        const ready = columns.indexOf("Ready");
+        if (name < 0 || ready < 0 || !Array.isArray(table.rows)) {
+          throw new Error("unexpected answer");
+        }
+        return table.rows
+          .map((row) => ({
+            name: String(row.cells[name]),
+            ready: row.cells[ready] === "True",
+          }))
+          .filter((s) => valid.test(s.name));
+      }
+
+      function render() {
+        const query = filter.value.trim().toLowerCase();
+        const mine = last();
+        const shown = servers
+          .filter((s) => s.name.includes(query))
+          .sort(
+            (a, b) =>
+              (b.name === mine) - (a.name === mine) ||
+              a.name.localeCompare(b.name),
+          );
+        list.replaceChildren(
+          ...shown.map((s) => {
+            const item = document.createElement("li");
+            const row = document.createElement(s.ready ? "a" : "div");
+            row.className = s.ready ? "row" : "row off";
+            const name = document.createElement("b");
+            const suffix = document.createElement("span");
+            name.textContent = s.name;
+            suffix.className = "suffix";
+            suffix.textContent = SUFFIX;
+            row.append(name, suffix);
+            if (s.ready) {
+              row.href = "https://" + s.name + SUFFIX + "/";
+              row.addEventListener("click", () => {
+                try {
+                  localStorage.setItem("actual-name", s.name);
+                } catch (e) {}
+              });
+            } else {
+              const note = document.createElement("span");
+              note.className = "note";
+              note.textContent = "being set up";
+              row.append(note);
+            }
+            item.append(row);
+            return item;
+          }),
+        );
+        filter.hidden = servers.length <= 6;
+        status.className = "status";
+        status.textContent = servers.length
+          ? shown.length
+            ? ""
+            : "No match."
+          : "No server yet.";
+      }
+
+      function failed() {
+        // Keep showing the last list we got, if any.
+        if (servers.length) return;
+        const retry = document.createElement("button");
+        retry.type = "button";
+        retry.textContent = "Retry";
+        retry.addEventListener("click", load);
+        status.className = "status error";
+        status.replaceChildren("Could not load the servers.", retry);
+      }
+
+      async function load() {
+        try {
+          const answer = await fetch("/instances", { cache: "no-store" });
+          if (!answer.ok) throw new Error(answer.status);
+          servers = parse(await answer.json());
+          render();
+        } catch (e) {
+          failed();
+        }
+      }
+
+      filter.addEventListener("input", render);
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") load();
       });
+      setInterval(() => {
+        if (document.visibilityState === "visible") load();
+      }, 60000);
+      load();
     </script>
   </body>
 </html>

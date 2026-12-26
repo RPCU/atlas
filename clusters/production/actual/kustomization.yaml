@@ -4,6 +4,7 @@ namespace: actual
 resources:
   - namespace.yaml
   - deploy.yaml
+  - rbac.yaml
   - httproute.yaml
 # Images are stored as *.img: Flux drops *.png from the source artifact.
 configMapGenerator:

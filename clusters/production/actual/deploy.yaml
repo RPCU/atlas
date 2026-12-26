@@ -1,6 +1,7 @@
-# actual.production.rpcu.lan: asks for the name of a per-user Actual server and
-# answers 301 to https://<name>.actual.production.rpcu.lan (portal/Caddyfile).
-# Stateless; the last name typed is kept in the browser only.
+# actual.production.rpcu.lan: lists the existing per-user Actual servers, read
+# live from the Kubernetes API by Caddy (portal/Caddyfile, rbac.yaml), and
+# links to https://<name>.actual.production.rpcu.lan. Stateless; the last
+# server opened is kept in the browser only.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -17,7 +18,7 @@ spec:
       labels:
         app: actual-portal
     spec:
-      automountServiceAccountToken: false
+      serviceAccountName: actual-portal
       enableServiceLinks: false
       securityContext:
         runAsNonRoot: true
