@@ -1,5 +1,5 @@
-# Internal only (NetBird), native Zitadel OpenID (no oauth2-proxy: Actual needs
-# the identity to map users to budgets). Bank syncs can be slow: 120s timeouts.
+# The apex is allowed in this namespace only (infrastructure/actual-budget/
+# hostname-policy.yaml); instances get <name>.actual.production.rpcu.lan.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -9,15 +9,8 @@ spec:
     - name: https
       namespace: kgateway-system
   hostnames:
-    - "actual.production.rpcu.lan"
+    - actual.production.rpcu.lan
   rules:
-    - matches:
-        - path:
-            type: PathPrefix
-            value: /
-      backendRefs:
-        - name: actual
-          port: 5006
-      timeouts:
-        request: 120s
-        backendRequest: 120s
+    - backendRefs:
+        - name: actual-portal
+          port: 8080

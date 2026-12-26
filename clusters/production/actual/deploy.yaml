@@ -1,104 +1,89 @@
-# Actual Budget sync server (budgets, Enable Banking bank sync), internal only
-# (NetBird). One replica on purpose: the server keeps its state in SQLite files
-# on an RWO volume and cannot run twice.
+# actual.production.rpcu.lan: asks for the name of a per-user Actual server and
+# answers 301 to https://<name>.actual.production.rpcu.lan (portal/Caddyfile).
+# Stateless; the last name typed is kept in the browser only.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: actual
+  name: actual-portal
   labels:
-    app: actual
+    app: actual-portal
 spec:
-  strategy:
-    type: Recreate
   replicas: 1
   selector:
     matchLabels:
-      app: actual
+      app: actual-portal
   template:
     metadata:
       labels:
-        app: actual
+        app: actual-portal
     spec:
-      # The Service is named `actual`, so service links would inject
-      # ACTUAL_PORT=tcp://<ip>:5006, which Actual reads as its listen port.
+      automountServiceAccountToken: false
       enableServiceLinks: false
       securityContext:
-        # The image's `actual` user.
-        runAsUser: 1001
-        runAsGroup: 1001
         runAsNonRoot: true
-        fsGroup: 1001
-        fsGroupChangePolicy: OnRootMismatch
+        runAsUser: 65534
+        runAsGroup: 65534
         seccompProfile:
           type: RuntimeDefault
       containers:
-        - name: actual
-          image: docker.io/actualbudget/actual-server:26.12.0
+        - name: caddy
+          image: docker.io/library/caddy:2.11.9-alpine
+          command:
+            - caddy
+            - run
+            - --config
+            - /portal/Caddyfile
+            - --adapter
+            - caddyfile
+          env:
+            # The image's /config and /data are not writable here.
+            - name: XDG_CONFIG_HOME
+              value: /tmp/config
+            - name: XDG_DATA_HOME
+              value: /tmp/data
           ports:
             - name: http
-              containerPort: 5006
-          env:
-            # --- Zitadel OpenID, the only login method ---
-            # Read at start: the server configures OpenID on its first boot.
-            # The first user to log in becomes the server owner (admin); any
-            # other Zitadel user gets a basic account at first login.
-            - name: ACTUAL_LOGIN_METHOD
-              value: openid
-            - name: ACTUAL_ALLOWED_LOGIN_METHODS
-              value: openid
-            - name: ACTUAL_OPENID_ENFORCE
-              value: "true"
-            - name: ACTUAL_USER_CREATION_MODE
-              value: login
-            - name: ACTUAL_OPENID_DISCOVERY_URL
-              value: https://rpcu-gabeck.eu1.zitadel.cloud/.well-known/openid-configuration
-            - name: ACTUAL_OPENID_SERVER_HOSTNAME
-              value: https://actual.production.rpcu.lan
-            - name: ACTUAL_OPENID_CLIENT_ID
-              valueFrom:
-                secretKeyRef:
-                  name: actual-oidc
-                  key: attribute.client_id
-            - name: ACTUAL_OPENID_CLIENT_SECRET
-              valueFrom:
-                secretKeyRef:
-                  name: actual-oidc
-                  key: attribute.client_secret
-            # Sessions last 7 days (default: never expire).
-            - name: ACTUAL_TOKEN_EXPIRATION
-              value: "604800"
-          volumeMounts:
-            - name: data
-              mountPath: /data
-          securityContext:
-            allowPrivilegeEscalation: false
-            capabilities:
-              drop: ["ALL"]
-          startupProbe:
-            httpGet:
-              path: /health
-              port: http
-            periodSeconds: 5
-            failureThreshold: 30
+              containerPort: 8080
           readinessProbe:
             httpGet:
               path: /health
               port: http
-            periodSeconds: 15
           livenessProbe:
             httpGet:
               path: /health
               port: http
             periodSeconds: 30
-            timeoutSeconds: 10
-            failureThreshold: 5
           resources:
             requests:
-              cpu: 20m
-              memory: 192Mi
+              cpu: 5m
+              memory: 24Mi
             limits:
-              memory: 768Mi
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: portal
+              mountPath: /portal
+            - name: tmp
+              mountPath: /tmp
       volumes:
-        - name: data
-          persistentVolumeClaim:
-            claimName: actual-data
+        - name: portal
+          configMap:
+            name: actual-portal
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: actual-portal
+spec:
+  selector:
+    app: actual-portal
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

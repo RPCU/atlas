@@ -184,9 +184,8 @@ spec:
             requests:
               storage: ${schema.spec.storage}
 
-    # Same as clusters/production/actual/deploy.yaml, except the hostname and
-    # ACTUAL_USER_CREATION_MODE (default `manual`: the owner, the first to log
-    # in, adds the other users in the User Directory).
+    # OpenID only. ACTUAL_USER_CREATION_MODE stays at its default `manual`: the
+    # owner, the first to log in, adds the other users in the User Directory.
     - id: deployment
       template:
         apiVersion: apps/v1
@@ -329,7 +328,7 @@ spec:
                 request: 120s
                 backendRequest: 120s
 
-    # Nightly backup, like infrastructure/backups/volumes/actual.yaml. volsync-ui
+    # Nightly backup, like infrastructure/backups/volumes/. volsync-ui
     # finds the repository by the ReplicationSource name: RESTIC_REPOSITORY
     # must end with it.
     - id: backupSecret
