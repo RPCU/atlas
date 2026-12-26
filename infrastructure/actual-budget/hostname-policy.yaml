@@ -1,0 +1,51 @@
+# Only namespace `actual-<name>` (an ActualBudget instance) may serve
+# `<name>.actual.production.rpcu.lan`. Covers routes, ListenerSets and Gateways,
+# so nothing else on the cluster can take an instance's hostname, and
+# wildcards under actual.production.rpcu.lan are refused.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: actual-budget-hostnames
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["gateway.networking.k8s.io"]
+        apiVersions: ["*"]
+        operations: ["CREATE", "UPDATE"]
+        resources:
+          - httproutes
+          - grpcroutes
+          - tlsroutes
+          - listenersets
+          - gateways
+  variables:
+    - name: hostnames
+      expression: >-
+        request.resource.resource in ['listenersets', 'gateways']
+        ? object.spec.listeners.filter(l, has(l.hostname)).map(l, l.hostname)
+        : object.spec.?hostnames.orValue([])
+    - name: allowed
+      expression: >-
+        request.namespace.startsWith('actual-')
+        ? request.namespace.substring(7) + '.actual.production.rpcu.lan'
+        : ''
+  validations:
+    - expression: >-
+        variables.hostnames.all(h,
+          !(h == 'actual.production.rpcu.lan' || h.endsWith('.actual.production.rpcu.lan'))
+          || h == 'actual.production.rpcu.lan' && request.namespace == 'actual'
+          || h == variables.allowed)
+      messageExpression: >-
+        'hostnames under actual.production.rpcu.lan are reserved: namespace '
+        + request.namespace + ' may only use '
+        + (variables.allowed == '' ? 'none of them' : variables.allowed)
+      reason: Forbidden
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: actual-budget-hostnames
+spec:
+  policyName: actual-budget-hostnames
+  validationActions: ["Deny"]

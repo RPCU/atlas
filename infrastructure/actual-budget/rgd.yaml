@@ -1,0 +1,393 @@
+# One Actual Budget server per user, at https://<name>.actual.production.rpcu.lan
+# (internal Gateway, NetBird only). Each instance gets its own namespace,
+# Zitadel client, certificate, ListenerSet on the internal `https` Gateway,
+# volume and (optionally) nightly backup. Instances live in
+# clusters/production/actual-budgets/.
+#
+# Hostname conflicts are refused at several levels:
+#   - instances are cluster-scoped and named after the user: the API server
+#     refuses a second `ActualBudget` with the same name;
+#   - the `actual-budget-hostnames` admission policy (hostname-policy.yaml)
+#     only lets namespace `actual-<name>` use `<name>.actual.production.rpcu.lan`;
+#   - the HTTPRoute waits until the Gateway accepts the ListenerSet (a listener
+#     with a hostname already taken is `Conflicted`, never programmed);
+#   - ExternalDNS (TXT registry, upsert-only) never overwrites a record it does
+#     not own.
+#
+# One server per person: `spec.owner` (the user's Zitadel email) is required,
+# and the `actual-budget-unique-owner` Kyverno policy (owner-policy.yaml)
+# refuses an instance whose owner already has one. `kubectl get actualbudget`
+# lists hostname, owner, storage, backup schedule and state.
+#
+# Deleting an instance deletes its namespace, so its volume and budgets. The
+# backup in Garage stays.
+apiVersion: kro.run/v1alpha1
+kind: ResourceGraphDefinition
+metadata:
+  name: actualbudget
+spec:
+  schema:
+    apiVersion: v1alpha1
+    group: rpcu.io
+    kind: ActualBudget
+    scope: Cluster
+    metadata:
+      validation:
+        # The name is a DNS label: it becomes the namespace `actual-<name>`
+        # and the hostname `<name>.actual.production.rpcu.lan`.
+        name: maxLength=30 pattern=^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+    # Custom columns replace kro's defaults: keep State, Ready and Age.
+    additionalPrinterColumns:
+      - name: Hostname
+        type: string
+        jsonPath: .status.hostname
+      - name: Owner
+        type: string
+        jsonPath: .spec.owner
+      - name: Storage
+        type: string
+        jsonPath: .spec.storage
+      - name: Backup
+        type: string
+        jsonPath: .spec.backupSchedule
+      - name: State
+        type: string
+        jsonPath: .status.state
+      - name: Ready
+        type: string
+        jsonPath: .status.conditions[?(@.type=="Ready")].status
+      - name: Age
+        type: date
+        jsonPath: .metadata.creationTimestamp
+    spec:
+      # Zitadel email of the person the server is for. Informational (Actual
+      # makes the first login the owner), but unique: one server per person.
+      owner: string | required=true pattern="^[^@ ]+@[^@ ]+$"
+      # Volume size; can grow, never shrink.
+      storage: string | default="5Gi"
+      # Cron schedule (UTC) of the nightly VolSync backup to Garage; empty =
+      # no backup. Pick a free slot, 6 minutes away from the other backups
+      # (infrastructure/backups/volumes/).
+      backupSchedule: string | default=""
+    status:
+      hostname: ${httpRoute.spec.hostnames[0]}
+  resources:
+    - id: ns
+      template:
+        apiVersion: v1
+        kind: Namespace
+        metadata:
+          name: actual-${schema.metadata.name}
+          labels:
+            app.kubernetes.io/name: actual
+            app.kubernetes.io/instance: ${schema.metadata.name}
+
+    - id: oidc
+      readyWhen:
+        - ${oidc.status.?conditions.orValue([]).exists(c, c.type == "Ready" && c.status == "True")}
+      template:
+        apiVersion: application.zitadel.didactiklabs.io/v1alpha1
+        kind: Oidc
+        metadata:
+          name: actual-${schema.metadata.name}
+        spec:
+          forProvider:
+            # Shared Zitadel org `rpcu` / project "administration", owned by argus.
+            orgId: "369994019545117645"
+            projectId: "370001231734928333"
+            name: actual-${schema.metadata.name}
+            appType: OIDC_APP_TYPE_WEB
+            authMethodType: OIDC_AUTH_METHOD_TYPE_BASIC
+            accessTokenType: OIDC_TOKEN_TYPE_BEARER
+            grantTypes:
+              - OIDC_GRANT_TYPE_AUTHORIZATION_CODE
+            responseTypes:
+              - OIDC_RESPONSE_TYPE_CODE
+            idTokenUserinfoAssertion: true
+            accessTokenRoleAssertion: false
+            idTokenRoleAssertion: false
+            devMode: false
+            postLogoutRedirectUris:
+              - "*"
+            redirectUris:
+              - https://${schema.metadata.name}.actual.production.rpcu.lan/openid/callback
+            version: OIDC_VERSION_1_0
+            clockSkew: 0s
+            additionalOrigins: []
+            skipNativeAppSuccessPage: false
+          writeConnectionSecretToRef:
+            name: actual-oidc
+            namespace: ${ns.metadata.name}
+
+    - id: certificate
+      readyWhen:
+        - ${certificate.status.?conditions.orValue([]).exists(c, c.type == "Ready" && c.status == "True")}
+      template:
+        apiVersion: cert-manager.io/v1
+        kind: Certificate
+        metadata:
+          name: actual-tls
+          namespace: ${ns.metadata.name}
+        spec:
+          secretName: actual-tls
+          dnsNames:
+            - ${schema.metadata.name}.actual.production.rpcu.lan
+          issuerRef:
+            group: cert-manager.io
+            kind: ClusterIssuer
+            name: vault-issuer
+
+    # Own HTTPS listener on the internal Gateway: the Gateway's
+    # `*.production.rpcu.lan` certificate does not cover a second label.
+    - id: listenerSet
+      readyWhen:
+        - ${listenerSet.status.?conditions.orValue([]).exists(c, c.type == "Accepted" && c.status == "True")}
+        - ${listenerSet.status.?conditions.orValue([]).exists(c, c.type == "Programmed" && c.status == "True")}
+      template:
+        apiVersion: gateway.networking.k8s.io/v1
+        kind: ListenerSet
+        metadata:
+          name: actual
+          namespace: ${ns.metadata.name}
+        spec:
+          parentRef:
+            group: gateway.networking.k8s.io
+            kind: Gateway
+            name: https
+            namespace: kgateway-system
+          listeners:
+            - name: https
+              hostname: ${schema.metadata.name}.actual.production.rpcu.lan
+              port: 443
+              protocol: HTTPS
+              allowedRoutes:
+                namespaces:
+                  from: Same
+              tls:
+                mode: Terminate
+                certificateRefs:
+                  - group: ""
+                    kind: Secret
+                    name: ${certificate.spec.secretName}
+
+    - id: pvc
+      template:
+        apiVersion: v1
+        kind: PersistentVolumeClaim
+        metadata:
+          name: actual-data
+          namespace: ${ns.metadata.name}
+        spec:
+          accessModes:
+            - ReadWriteOnce
+          resources:
+            requests:
+              storage: ${schema.spec.storage}
+
+    # Same as clusters/production/actual/deploy.yaml, except the hostname and
+    # ACTUAL_USER_CREATION_MODE (default `manual`: the owner, the first to log
+    # in, adds the other users in the User Directory).
+    - id: deployment
+      template:
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: actual
+          namespace: ${ns.metadata.name}
+          labels:
+            app: actual
+        spec:
+          replicas: 1
+          strategy:
+            type: Recreate
+          selector:
+            matchLabels:
+              app: actual
+          template:
+            metadata:
+              labels:
+                app: actual
+            spec:
+              # The Service `actual` would inject ACTUAL_PORT=tcp://..., which
+              # Actual reads as its port.
+              enableServiceLinks: false
+              securityContext:
+                runAsUser: 1001
+                runAsGroup: 1001
+                fsGroup: 1001
+                runAsNonRoot: true
+                fsGroupChangePolicy: OnRootMismatch
+                seccompProfile:
+                  type: RuntimeDefault
+              containers:
+                - name: actual
+                  image: docker.io/actualbudget/actual-server:26.12.0
+                  ports:
+                    - name: http
+                      containerPort: 5006
+                  env:
+                    - name: ACTUAL_LOGIN_METHOD
+                      value: openid
+                    - name: ACTUAL_ALLOWED_LOGIN_METHODS
+                      value: openid
+                    - name: ACTUAL_OPENID_ENFORCE
+                      value: "true"
+                    - name: ACTUAL_OPENID_DISCOVERY_URL
+                      value: https://rpcu-gabeck.eu1.zitadel.cloud/.well-known/openid-configuration
+                    - name: ACTUAL_OPENID_SERVER_HOSTNAME
+                      value: https://${schema.metadata.name}.actual.production.rpcu.lan
+                    - name: ACTUAL_OPENID_CLIENT_ID
+                      valueFrom:
+                        secretKeyRef:
+                          name: ${oidc.spec.writeConnectionSecretToRef.name}
+                          key: attribute.client_id
+                    - name: ACTUAL_OPENID_CLIENT_SECRET
+                      valueFrom:
+                        secretKeyRef:
+                          name: ${oidc.spec.writeConnectionSecretToRef.name}
+                          key: attribute.client_secret
+                    - name: ACTUAL_TOKEN_EXPIRATION
+                      value: "604800"
+                  volumeMounts:
+                    - name: data
+                      mountPath: /data
+                  startupProbe:
+                    httpGet:
+                      path: /health
+                      port: http
+                    periodSeconds: 5
+                    failureThreshold: 30
+                  readinessProbe:
+                    httpGet:
+                      path: /health
+                      port: http
+                    periodSeconds: 15
+                  livenessProbe:
+                    httpGet:
+                      path: /health
+                      port: http
+                    periodSeconds: 30
+                    timeoutSeconds: 10
+                    failureThreshold: 5
+                  resources:
+                    requests:
+                      cpu: 20m
+                      memory: 192Mi
+                    limits:
+                      memory: 768Mi
+                  securityContext:
+                    allowPrivilegeEscalation: false
+                    capabilities:
+                      drop:
+                        - ALL
+              volumes:
+                - name: data
+                  persistentVolumeClaim:
+                    claimName: ${pvc.metadata.name}
+
+    - id: service
+      template:
+        apiVersion: v1
+        kind: Service
+        metadata:
+          name: actual
+          namespace: ${ns.metadata.name}
+        spec:
+          type: ClusterIP
+          selector:
+            app: actual
+          ports:
+            - name: http
+              port: 5006
+              targetPort: http
+
+    - id: httpRoute
+      template:
+        apiVersion: gateway.networking.k8s.io/v1
+        kind: HTTPRoute
+        metadata:
+          name: actual
+          namespace: ${ns.metadata.name}
+        spec:
+          parentRefs:
+            - group: gateway.networking.k8s.io
+              kind: ListenerSet
+              name: ${listenerSet.metadata.name}
+              sectionName: https
+          hostnames:
+            - ${schema.metadata.name}.actual.production.rpcu.lan
+          rules:
+            - matches:
+                - path:
+                    type: PathPrefix
+                    value: /
+              backendRefs:
+                - name: ${service.metadata.name}
+                  port: 5006
+              # Bank syncs can be slow.
+              timeouts:
+                request: 120s
+                backendRequest: 120s
+
+    # Nightly backup, like infrastructure/backups/volumes/actual.yaml. volsync-ui
+    # finds the repository by the ReplicationSource name: RESTIC_REPOSITORY
+    # must end with it.
+    - id: backupSecret
+      includeWhen:
+        - ${schema.spec.backupSchedule != ""}
+      template:
+        apiVersion: external-secrets.io/v1
+        kind: ExternalSecret
+        metadata:
+          name: actual-backup
+          namespace: ${ns.metadata.name}
+        spec:
+          refreshInterval: 1h
+          secretStoreRef:
+            kind: ClusterSecretStore
+            name: vault-backend
+          target:
+            name: actual-backup
+            template:
+              data:
+                RESTIC_REPOSITORY: s3:https://garage.rpcu.io:3943/rpcu-backups/actual-${schema.metadata.name}-data
+                RESTIC_PASSWORD: '{{ index . "restic-password" }}'
+                AWS_ACCESS_KEY_ID: '{{ index . "access-key-id" }}'
+                AWS_SECRET_ACCESS_KEY: '{{ index . "secret-access-key" }}'
+                AWS_DEFAULT_REGION: garage
+                ca.crt: '{{ index . "ca.crt" }}'
+          dataFrom:
+            - extract:
+                key: secrets-production/volsync/garage
+
+    - id: replicationSource
+      includeWhen:
+        - ${schema.spec.backupSchedule != ""}
+      template:
+        apiVersion: volsync.backube/v1alpha1
+        kind: ReplicationSource
+        metadata:
+          name: actual-${schema.metadata.name}-data
+          namespace: ${ns.metadata.name}
+        spec:
+          sourcePVC: ${pvc.metadata.name}
+          trigger:
+            schedule: ${schema.spec.backupSchedule}
+          restic:
+            repository: ${backupSecret.spec.target.name}
+            customCA:
+              secretName: ${backupSecret.spec.target.name}
+              key: ca.crt
+            copyMethod: Snapshot
+            volumeSnapshotClassName: csi-cinder-snapclass
+            storageClassName: csi-cinder-sc-delete
+            cacheStorageClassName: csi-cinder-sc-delete
+            cacheCapacity: 1Gi
+            pruneIntervalDays: 7
+            retain:
+              daily: 7
+              weekly: 4
+            moverSecurityContext:
+              runAsUser: 1001
+              runAsGroup: 1001
+              fsGroup: 1001

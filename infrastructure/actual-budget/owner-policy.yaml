@@ -1,0 +1,53 @@
+# One Actual server per person: refuses an ActualBudget whose `spec.owner`
+# (case-insensitive) already owns another one, at creation or when the owner
+# changes. Refused at admission rather than reported in the status, so a
+# duplicate is never deployed. Two instances created at the same instant can
+# both pass (accepted).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kyverno:actualbudget
+  labels:
+    rbac.kyverno.io/aggregate-to-admission-controller: "true"
+rules:
+  - apiGroups: ["rpcu.io"]
+    resources: ["actualbudgets"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: actual-budget-unique-owner
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 5
+  evaluation:
+    background:
+      enabled: false
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["rpcu.io"]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE]
+        resources: ["actualbudgets"]
+  # kro's own updates (finalizers, labels) keep the owner: skipped.
+  matchConditions:
+    - name: owner-new-or-changed
+      expression: >-
+        request.operation == 'CREATE' ||
+        object.spec.?owner.orValue('') != oldObject.spec.?owner.orValue('')
+  variables:
+    - name: owner
+      expression: "object.spec.?owner.orValue('').lowerAscii()"
+    - name: taken
+      expression: >-
+        dyn(resource.List('rpcu.io/v1alpha1', 'actualbudgets', '').items).filter(i,
+          i.metadata.name != object.metadata.name &&
+          i.spec.?owner.orValue('').lowerAscii() == variables.owner).map(i, i.metadata.name)
+  validations:
+    - expression: "variables.owner == '' || size(variables.taken) == 0"
+      messageExpression: >-
+        object.spec.owner + ' already owns an Actual server (' +
+        variables.taken.join(', ') + '): one server per person.'

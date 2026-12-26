@@ -1,0 +1,40 @@
+# kro runs with `rbac.mode: aggregation` (argus infrastructure/kro): its
+# controller only gets the rights of ClusterRoles carrying this label. These
+# are the `ActualBudget` instances and every kind the RGD creates.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kro:actualbudget
+  labels:
+    rbac.kro.run/aggregate-to-controller: "true"
+rules:
+  - apiGroups: ["rpcu.io"]
+    resources: ["actualbudgets"]
+    verbs: ["get", "list", "watch", "update", "patch"]
+  - apiGroups: ["rpcu.io"]
+    resources: ["actualbudgets/status"]
+    verbs: ["get", "update", "patch"]
+  - apiGroups: ["rpcu.io"]
+    resources: ["actualbudgets/finalizers"]
+    verbs: ["update"]
+  - apiGroups: [""]
+    resources: ["namespaces", "persistentvolumeclaims", "services"]
+    verbs: &all ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: *all
+  - apiGroups: ["application.zitadel.didactiklabs.io"]
+    resources: ["oidcs"]
+    verbs: *all
+  - apiGroups: ["cert-manager.io"]
+    resources: ["certificates"]
+    verbs: *all
+  - apiGroups: ["gateway.networking.k8s.io"]
+    resources: ["listenersets", "httproutes"]
+    verbs: *all
+  - apiGroups: ["external-secrets.io"]
+    resources: ["externalsecrets"]
+    verbs: *all
+  - apiGroups: ["volsync.backube"]
+    resources: ["replicationsources"]
+    verbs: *all
