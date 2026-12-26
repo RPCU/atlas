@@ -61,7 +61,9 @@ html:root:root .actionSheetMenuItem:has(.listItemIcon.check) { color: var(--rpcu
 html .pageTitleWithDefaultLogo.pageTitleWithDefaultLogo { background-image: url(rpcu/banner.png); }
 html[data-theme="light"] .pageTitleWithDefaultLogo.pageTitleWithDefaultLogo { background-image: url(rpcu/icon.png); }
 html .splashLogo.splashLogo { background-image: url(rpcu/icon.png); }
-html.preload { background-color: #101728; }
+html { background-color: #101728; }
+/* The Modern layout (12) shows the logo as an image */
+.MuiAppBar-root img[src*="icon-transparent"] { content: url(rpcu/icon.png); }
 
 /* Login: navy card, logo above the "Sign in" title when there is room for it */
 html #loginPage#loginPage .padded-left.padded-right.padded-bottom-page { background: var(--headerColor); }

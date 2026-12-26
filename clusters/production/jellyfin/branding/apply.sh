@@ -10,12 +10,12 @@ mkdir -p "$web/rpcu"
 for f in icon.png banner.png touch-icon.png favicon.png; do
   cp -L "$src/$f" "$web/rpcu/$f"
 done
-cp -L "$src/rpcu.css" "$web/rpcu.css"
+cp -L "$src/rpcu.css" "$src/rpcu.js" "$web/"
 
-# index.html is served no-cache; the hash refreshes the CSS after a change.
-v=$(sha256sum "$web/rpcu.css" | cut -c1-12)
+# index.html is served no-cache; the hash refreshes both files after a change.
+v=$(cat "$web/rpcu.css" "$web/rpcu.js" | sha256sum | cut -c1-12)
 grep -q 'href="rpcu.css' "$web/index.html" || sed -i \
-  -e "s|</head>|<link href=\"rpcu.css?v=$v\" rel=\"stylesheet\"><script>/[?\&]local/.test(location.search)\&\&(document.documentElement.dataset.localLogin=1)</script></head>|" \
+  -e "s|</head>|<link href=\"rpcu.css?v=$v\" rel=\"stylesheet\"><script src=\"rpcu.js?v=$v\"></script></head>|" \
   -e 's|href="touchicon\.[^"]*"|href="rpcu/touch-icon.png"|' \
   -e 's|href="favicon\.[^"]*"|href="rpcu/favicon.png"|' \
   -e 's|content="touchicon144\.[^"]*"|content="rpcu/touch-icon.png"|' \
