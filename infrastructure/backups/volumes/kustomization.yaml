@@ -1,6 +1,7 @@
 # One file per app volume. One restic repository each: restic locks and prunes
 # them on their own. Start times are 6 minutes apart.
 resources:
+  - policy.yaml
   - seerr.yaml
   - radarr.yaml
   - sonarr.yaml

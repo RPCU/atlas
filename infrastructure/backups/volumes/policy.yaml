@@ -1,0 +1,142 @@
+# Restoring a volume from volsync-ui, with the app stopped but its Deployment
+# untouched: Flux, kro and OpenChoreo have nothing to put back.
+#
+# While a ReplicationDestination labelled `volsync-ui.rpcu.io/restore: "true"`
+# exists, every new pod of its namespace that uses its volume is held: a
+# scheduling gate, and a volume name that doesn't exist. (VolSync looks at the
+# pods using the volume and fails on one that is on no node.) volsync-ui deletes
+# the app's pod, restores, removes the label and deletes the held pod; the
+# Deployment then makes a normal one.
+#
+# Stuck? Remove the label, then delete the pod that is `SchedulingGated`.
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicy
+metadata:
+  name: volsync-ui-hold
+spec:
+  # Never keep an app from starting because of this policy. volsync-ui checks
+  # that the app is stopped before it goes on.
+  failurePolicy: Ignore
+  reinvocationPolicy: Never
+  paramKind:
+    apiVersion: volsync.backube/v1alpha1
+    kind: ReplicationDestination
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE"]
+        resources: ["pods"]
+  matchConditions:
+    - name: not-volsync-itself
+      expression: "object.metadata.?labels['app.kubernetes.io/created-by'].orValue('') != 'volsync'"
+  mutations:
+    - patchType: ApplyConfiguration
+      applyConfiguration:
+        expression: >-
+          object.spec.?volumes.orValue([]).exists(v, v.?persistentVolumeClaim.?claimName.orValue('') == params.spec.restic.destinationPVC)
+          ? Object{spec: Object.spec{
+              schedulingGates: [Object.spec.schedulingGates{name: 'volsync-ui.rpcu.io/restore'}],
+              volumes: object.spec.volumes
+                .filter(v, v.?persistentVolumeClaim.?claimName.orValue('') == params.spec.restic.destinationPVC)
+                .map(v, Object.spec.volumes{
+                  name: v.name,
+                  persistentVolumeClaim: Object.spec.volumes.persistentVolumeClaim{
+                    claimName: 'being-restored-' + params.spec.restic.destinationPVC
+                  }
+                })
+            }}
+          : Object{}
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicyBinding
+metadata:
+  name: volsync-ui-hold
+spec:
+  policyName: volsync-ui-hold
+  # In the pod's own namespace.
+  paramRef:
+    selector:
+      matchLabels:
+        volsync-ui.rpcu.io/restore: "true"
+    parameterNotFoundAction: Allow
+---
+# volsync-ui may create ReplicationDestinations, which write to a volume. Each
+# is compared with the namespace's ReplicationSources: the one of the same name
+# must back up the same volume to the same repository, as the same user.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: volsync-ui-restores
+spec:
+  failurePolicy: Fail
+  paramKind:
+    apiVersion: volsync.backube/v1alpha1
+    kind: ReplicationSource
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["volsync.backube"]
+        apiVersions: ["*"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["replicationdestinations"]
+  matchConditions:
+    - name: openchoreo-apps
+      expression: request.userInfo.username.startsWith('system:serviceaccount:dp-')
+  validations:
+    - expression: has(object.spec.restic) && object.spec.restic.copyMethod == 'Direct'
+      message: Only restic restores into an existing volume are allowed.
+    - expression: >-
+        params.metadata.name != object.metadata.name || (
+          params.spec.sourcePVC == object.spec.restic.destinationPVC &&
+          params.spec.restic.repository == object.spec.restic.repository &&
+          params.spec.restic.?moverSecurityContext == object.spec.restic.?moverSecurityContext)
+      message: It differs from the ReplicationSource of the same name.
+    # Whatever its name, it can't write to a volume that another one backs up.
+    - expression: >-
+        params.metadata.name == object.metadata.name || params.spec.sourcePVC != object.spec.restic.destinationPVC
+      message: This volume belongs to another ReplicationSource.
+    - expression: >-
+        !has(object.spec.restic.moverServiceAccount) && !has(object.spec.restic.moverVolumes) && !has(object.spec.restic.moverPodLabels)
+      message: The restore's pod can't be customised.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: volsync-ui-restores
+spec:
+  policyName: volsync-ui-restores
+  validationActions: ["Deny"]
+  paramRef:
+    selector: {}
+    parameterNotFoundAction: Deny
+---
+# It may delete pods, to stop an app: only those of a Deployment that use a
+# volume. Not a database's, not a DaemonSet's.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: volsync-ui-pods
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["DELETE"]
+        resources: ["pods"]
+  matchConditions:
+    - name: openchoreo-apps
+      expression: request.userInfo.username.startsWith('system:serviceaccount:dp-')
+  validations:
+    - expression: >-
+        oldObject.metadata.?ownerReferences.orValue([]).exists(o, o.kind == 'ReplicaSet') &&
+        oldObject.spec.?volumes.orValue([]).exists(v, has(v.persistentVolumeClaim))
+      message: Only a Deployment's pod that uses a volume can be deleted.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: volsync-ui-pods
+spec:
+  policyName: volsync-ui-pods
+  validationActions: ["Deny"]
