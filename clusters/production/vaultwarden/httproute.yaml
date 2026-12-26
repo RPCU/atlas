@@ -16,3 +16,8 @@ spec:
     - backendRefs:
         - name: vaultwarden
           port: 8080
+      # Imports save items one by one and attachments can be large; the default
+      # of 15s cuts them off.
+      timeouts:
+        request: "600s"
+        backendRequest: "600s"
