@@ -5,7 +5,6 @@ resources:
   - namespace.yaml
   - deploy.yaml
   - httproute.yaml
-  - pvc.yaml
 # Images are stored as *.img: Flux drops *.png from the source artifact.
 configMapGenerator:
   - name: actual-portal
