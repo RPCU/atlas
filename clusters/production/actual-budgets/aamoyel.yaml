@@ -1,0 +1,8 @@
+apiVersion: rpcu.io/v1alpha1
+kind: ActualBudget
+metadata:
+  name: aamoyel # https://aamoyel.actual.production.rpcu.lan
+spec:
+  owner: alanamoyel06@gmail.com
+  storage: 5Gi
+  backupSchedule: "57 5 * * *" # UTC, the old shared server's slot
