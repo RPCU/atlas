@@ -47,7 +47,8 @@ const nameRegex = (name) => new RegExp(`^${words(name).split(' ').join('[^a-z0-9
 const VIDEO = /\b(1080p|720p|480p|2160p|x26[45]|h ?26[45]|hevc|blu ?ray|bdrip|bd|dvd(rip)?|web ?dl|vostfr|flac|aac|mkv|avi|mp4|s\d\d|ost|soundtrack|visual novel)\b/;
 
 // Names a release may use. `full` ones identify the series; `short` ones
-// ("Rainbow") are shared by others and need its authors as a second proof.
+// ("Rainbow") are shared by others and need a second proof: its authors, or
+// exactly all its volumes.
 function seriesNames(name, media) {
   const full = [name];
   const short = [];
@@ -107,7 +108,7 @@ function releaseCoverage(title, seriesName, authors = []) {
   if (OTHER_BOOK.test(others) || VIDEO.test(others)) return null;
   // The release group in front, then brackets kept only when they say something.
   let t = title.replace(/^\s*(\[[^\]]*\]\s*)+/, '');
-  t = t.replace(/[([][^)\]]*[)\]]/g, (b) => (/int[eé]grale|complete?|\bv(ol)?\.?\s*\d|\bt\d|tomes?/i.test(b) ? ` ${b.slice(1, -1)} ` : ' | '));
+  t = t.replace(/[([][^)\]]*[)\]]/g, (b) => (/^[([]\s*\d{1,3}\s*-\s*\d{1,3}\s*[)\]]$|int[eé]grale|complete?|\bv(ol)?\.?\s*\d|\bt\d|tomes?/i.test(b) ? ` ${b.slice(1, -1)} ` : ' | '));
   t = fold(t).replace(/[._]+/g, ' ').replace(/[–—~]/g, '-').replace(/\s+/g, ' ').trim();
   const m = t.match(nameRegex(seriesName));
   if (!m) return null;
@@ -158,8 +159,9 @@ const covers = (c, n) => !!c && (c.all === true || c.ranges.some(([a, b]) => n >
 
 // Best release for the wanted volumes, or null. `names` as from seriesNames;
 // `confirmed`: releases an indexer returned for "<short name> <authors>";
-// `refused` collects why the others were left out.
-function pickRelease(results, series, wanted, tried, held = {}, { names = seriesNames(series.name), confirmed = new Set(), refused = [] } = {}) {
+// `total`: how many volumes the series has; `refused` collects why the others
+// were left out.
+function pickRelease(results, series, wanted, tried, held = {}, { names = seriesNames(series.name), confirmed = new Set(), total = 0, refused = [] } = {}) {
   const lang = editionLanguage(series);
   const no = (r, why) => { refused.push({ title: r.title, why }); };
   const scored = [];
@@ -168,7 +170,11 @@ function pickRelease(results, series, wanted, tried, held = {}, { names = series
     if (r.protocol !== 'torrent') { no(r, 'not a torrent'); continue; }
     if (tried.includes(id)) { no(r, 'already tried'); continue; }
     const t = ` ${words(r.title)} `;
-    const sure = confirmed.has(id) || names.authors.some((a) => t.includes(` ${a.last} `));
+    const allOfIt = (n) => {
+      const c = releaseCoverage(r.title, n, names.authors);
+      return !!c && !!c.ranges && total >= 5 && c.ranges.length === 1 && c.ranges[0][0] === 1 && c.ranges[0][1] === total;
+    };
+    const sure = confirmed.has(id) || names.authors.some((a) => t.includes(` ${a.last} `)) || names.short.some(allOfIt);
     let coverage = null;
     let whole = false;
     for (const n of [...names.full, ...(sure ? names.short : [])]) {
@@ -176,7 +182,7 @@ function pickRelease(results, series, wanted, tried, held = {}, { names = series
       whole = whole || maybeWhole(r, n);
     }
     if (!coverage && !whole) {
-      no(r, !sure && names.short.some((n) => releaseCoverage(r.title, n, names.authors)) ? 'same short name, authors not confirmed' : 'another series or edition, or no volumes');
+      no(r, !sure && names.short.some((n) => releaseCoverage(r.title, n, names.authors)) ? 'same short name, but neither its authors nor all its volumes' : 'another series or edition, or no volumes');
       continue;
     }
     if (!(r.seeders > 0)) { no(r, 'nobody shares it'); continue; }
@@ -535,7 +541,9 @@ async function startDownloads() {
     const found = await findSeries(key);
     if (!found) continue;
     const { series } = found;
-    const owned = new Set((await prisma.issue.findMany({ where: { seriesId: series.id, filePath: { not: null } }, select: { number: true } })).map((i) => Number(i.number)));
+    const issues = await prisma.issue.findMany({ where: { seriesId: series.id, attachedVolumeId: null }, select: { number: true, filePath: true } });
+    const owned = new Set(issues.filter((i) => i.filePath).map((i) => Number(i.number)));
+    const total = Math.max(0, ...issues.map((i) => Number(i.number)).filter(Number.isInteger));
     const wanted = [...new Set(w.numbers)].filter((n) => !owned.has(n));
     if (!wanted.length) continue;
     // A pack fetched earlier may hold volumes that were not in the library's
@@ -550,7 +558,7 @@ async function startDownloads() {
     s.searchedAt = Date.now();
     save();
     const refused = [];
-    const best = pickRelease(results, series, wanted, s.tried || [], s.held || {}, { names, confirmed, refused });
+    const best = pickRelease(results, series, wanted, s.tried || [], s.held || {}, { names, confirmed, total, refused });
     if (!best) {
       const why = {};
       for (const x of refused) (why[x.why] = why[x.why] || []).push(x.title);
