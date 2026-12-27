@@ -65,6 +65,13 @@ html { background-color: #101728; }
 /* The Modern layout (12) shows the logo as an image */
 .MuiAppBar-root img[src*="icon-transparent"] { content: url(rpcu/icon.png); }
 
+/* "Mark as played" on posters (mouse hover): ElegantFin hides it with the favorite button */
+html .cardOverlayButton-br.cardOverlayButton-br > button[is="emby-playstatebutton"] { display: block; }
+/* Small posters: above the menu button, or it would cover the play button */
+@media (max-width: 1400px) {
+  html .card:not([class*="ackdropCard"]) .cardOverlayButton-br { flex-direction: column; align-items: flex-end; }
+}
+
 /* Login: navy card, logo above the "Sign in" title when there is room for it */
 html #loginPage#loginPage .padded-left.padded-right.padded-bottom-page { background: var(--headerColor); }
 @media (min-height: 44em) {
