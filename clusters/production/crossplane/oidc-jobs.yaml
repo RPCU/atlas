@@ -1,6 +1,6 @@
 # Login of RPCU Jobs (https://jobs.rpcu.io), deployed by OpenChoreo (hestia
 # projects/testing/jobs.yaml, environment `public`). Any account signs in
-# and has its own bots; `rpcu-admin` shares the team's.
+# and has its own bots; `public-admin` shares the team's.
 apiVersion: application.zitadel.didactiklabs.io/v1alpha1
 kind: Oidc
 metadata:
