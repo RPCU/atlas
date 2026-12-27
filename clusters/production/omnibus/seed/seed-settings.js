@@ -7,6 +7,7 @@
 // * OMNIBUS_SEED_DOWNLOAD_CLIENTS / OMNIBUS_SEED_INDEXERS: JSON arrays of
 //   DownloadClient / Indexer rows, upserted by "id" (rows added in the UI with
 //   other ids are left alone).
+// * OMNIBUS_DISCORD_WEBHOOK_URL: Discord webhook for the "available" messages.
 //
 // Git/Vault win: a value changed in the UI is overwritten at the next start.
 const { createRequire } = require('module');
@@ -41,6 +42,12 @@ const tables = [
         await prisma[model].upsert({ where: { id }, update: data, create: row });
         console.log(`[seed-settings] ${model} ${id} (${row.name}) set from env`);
       }
+    }
+    const url = (process.env.OMNIBUS_DISCORD_WEBHOOK_URL || '').trim();
+    if (url) {
+      const hook = { name: 'RPCU', url, isActive: true, events: JSON.stringify(['comic_available']), botUsername: 'Omnibus' };
+      await prisma.discordWebhook.upsert({ where: { id: 'rpcu-discord' }, update: hook, create: { id: 'rpcu-discord', ...hook } });
+      console.log('[seed-settings] discordWebhook set from env');
     }
   } finally {
     await prisma.$disconnect();
