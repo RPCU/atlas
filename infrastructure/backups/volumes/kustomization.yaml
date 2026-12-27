@@ -20,3 +20,4 @@ resources:
   - tally.yaml
   - announce.yaml
   - party.yaml
+  - jobs.yaml
