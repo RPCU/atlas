@@ -101,7 +101,7 @@ function releaseCoverage(title, seriesName) {
 const covers = (c, n) => !!c && (c.all === true || c.ranges.some(([a, b]) => n >= a && n <= b));
 
 // Best release for the wanted volumes, or null.
-function pickRelease(results, series, wanted, tried) {
+function pickRelease(results, series, wanted, tried, held = {}) {
   const lang = editionLanguage(series);
   const scored = [];
   for (const r of results) {
@@ -110,7 +110,8 @@ function pickRelease(results, series, wanted, tried) {
     const rl = releaseLanguage(r.title);
     if (!rl || (lang && rl !== lang)) continue;
     const coverage = releaseCoverage(r.title, series.name);
-    const count = wanted.filter((n) => covers(coverage, n)).length;
+    // Already opened once: we know exactly what it holds.
+    const count = wanted.filter((n) => (held[id] ? held[id].volumes.includes(n) : covers(coverage, n))).length;
     if (count) scored.push({ r, id, count, rl });
   }
   scored.sort((a, b) => (a.rl === b.rl ? 0 : a.rl === 'en' ? -1 : 1) || b.count - a.count || b.r.seeders - a.r.seeders);
@@ -118,13 +119,16 @@ function pickRelease(results, series, wanted, tried) {
 }
 const releaseId = (r) => (r.infoHash || `${r.indexer}|${r.title}|${r.size}`).toLowerCase();
 
-// Volume number of a file inside a pack, or null.
-function fileVolume(file, seriesName) {
+// Volume number of a file inside a pack, or null. `strict` also refuses files
+// with other words between the series name and the number: packs often carry a
+// spin-off ("Ao Ashi Brotherfoot - T01") next to the series.
+function fileVolume(file, seriesName, strict = false) {
   const nameRe = new RegExp(`^${words(seriesName).split(' ').join('[^a-z0-9]+')}(?![a-z0-9])`);
   const read = (part) => {
     let t = fold(part.replace(COMIC, '')).replace(/^\s*(\[[^\]]*\]\s*)+/, '').replace(/[._]+/g, ' ').trim();
     t = t.replace(nameRe, ' ').replace(/[([][^)\]]*[)\]]/g, ' ');
     const m = t.match(/(?:^|[^a-z0-9])(?:volume|vol|tome|v|t|#)\s*-?\s*0*(\d{1,3})(?![\d])/);
+    if (strict && /[a-z]/.test(m ? t.slice(0, m.index) : t.replace(/\d+.*$/, ''))) return null;
     if (m) return Number(m[1]);
     if (/(?:^|[^a-z])(?:c|ch|chap|chapter|chapitre)\s*\d/.test(t)) return null;
     const bare = t.match(/(?<!\d)\d{1,3}(?!\d)/g);
@@ -135,16 +139,17 @@ function fileVolume(file, seriesName) {
   return own !== null || parts.length < 3 ? own : read(parts[parts.length - 2]);
 }
 
-// volume -> largest file holding it
-function mapFiles(files, seriesName) {
+// volume -> largest file holding it; loosely named files only count when the
+// pack has no plainly named one
+function mapFiles(files, seriesName, strict = true) {
   const map = new Map();
   for (const f of files) {
     if (!COMIC.test(f.name) || path.basename(f.name).startsWith('.')) continue;
-    const n = fileVolume(f.name, seriesName);
+    const n = fileVolume(f.name, seriesName, strict);
     if (n === null) continue;
     if (!map.has(n) || map.get(n).size < f.size) map.set(n, f);
   }
-  return map;
+  return map.size || !strict ? map : mapFiles(files, seriesName, false);
 }
 
 module.exports = { editionLanguage, releaseLanguage, releaseCoverage, covers, pickRelease, fileVolume, mapFiles, words };
@@ -277,7 +282,7 @@ async function fileAway(key, torrent) {
       await fs.promises.rename(part, dest);
       added.push(n);
     }
-    if (!added.length) return 0;
+    if (!added.length) return null;
     log(`${series.name}: added volumes ${added.join(', ')}`);
     await get(`${ENGINE}/api/scan`, {
       method: 'POST',
@@ -290,7 +295,7 @@ async function fileAway(key, torrent) {
       if (added.every((n) => linked.some((l) => Number(l.number) === n))) break;
     }
     await runMonitor();
-    return added.length;
+    return [...volumes.keys()];
   } finally {
     if (scratch) fs.rmSync(scratch, { recursive: true, force: true });
   }
@@ -327,9 +332,9 @@ async function finishDownloads() {
       continue;
     }
     try {
-      const count = await fileAway(key, t);
-      if (!count) { give('holds no missing volume we can read'); continue; }
-      s.tried = [...(s.tried || []), s.active.id].slice(-50);
+      const volumes = await fileAway(key, t);
+      if (!volumes) { give('holds no missing volume we can read'); continue; }
+      s.held = { ...s.held, [s.active.id]: { hash: t.hash, title: s.active.title, volumes } };
       s.active = null;
       s.searchedAt = 0; // volumes it did not hold: look for them right away
       s.settleUntil = Date.now() + 10 * 60e3; // the monitor closes the requests first
@@ -354,10 +359,17 @@ async function startDownloads() {
     const owned = new Set((await prisma.issue.findMany({ where: { seriesId: series.id, filePath: { not: null } }, select: { number: true } })).map((i) => Number(i.number)));
     const wanted = [...new Set(w.numbers)].filter((n) => !owned.has(n));
     if (!wanted.length) continue;
+    // A pack fetched earlier may hold volumes that were not in the library's
+    // list back then: use it again while qBittorrent still has it.
+    const old = Object.entries(s.held || {}).find(([id, h]) => !(s.tried || []).includes(id) && wanted.some((n) => h.volumes.includes(n)));
+    if (old) {
+      const [t] = await (await qbit(`torrents/info?hashes=${old[1].hash}`)).json();
+      if (t) { s.active = { hash: t.hash, id: old[0], title: old[1].title, at: Date.now() }; save(); continue; }
+    }
     const results = await search(series);
     s.searchedAt = Date.now();
     save();
-    const best = pickRelease(results, series, wanted, s.tried || []);
+    const best = pickRelease(results, series, wanted, s.tried || [], s.held || {});
     if (!best) { log(`${series.name}: ${results.length} results, none holds volumes ${wanted.join(', ')}`); continue; }
     const disk = fs.statfsSync(path.dirname(series.folderPath));
     // Twice: the torrent's copy and the library's.
