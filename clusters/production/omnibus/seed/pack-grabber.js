@@ -6,18 +6,22 @@
 // neither in a form it reads, so such requests waited forever.
 //
 // Every minute, for each series with NOT_FOUND requests:
-//   1. search Prowlarr for the series name (at most once a day, or right away
-//      when a new request was parked), keep the releases of that exact series,
-//      in the edition's language, that hold wanted volumes; best one goes to
-//      qBittorrent in its own category (Omnibus' importer never sees it);
+//   1. search Prowlarr for the series under all its names (AniList knows the
+//      others: "Rainbow: Nisha Rokubō no Shichinin" ships as "Rainbow"), at most
+//      once a day, or right away when a new request was parked; keep the releases
+//      of that exact series that hold wanted volumes, in English or French, the
+//      edition's language first; best one goes to qBittorrent in its own category
+//      (Omnibus' importer never sees it). Refused ones are counted in the log;
 //   2. once downloaded, copy each wanted volume to the series' folder as
-//      "<Series> Vol. 005.cbz" (existing files are never replaced), ask the
+//      "<Series> Vol. 005.cbz" (folders of images are zipped, existing files are
+//      never replaced), ask the
 //      engine to scan that folder, and run Omnibus' Series Monitor, which closes
 //      the requests whose volume is now in the library.
 // A release that brought nothing is remembered (/config/pack-grabber.json) and
 // the next best one is tried.
 const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
 const { createRequire } = require('module');
 
 const QBIT = process.env.QBIT_URL || 'http://qbittorrent.media:8080';
@@ -36,6 +40,40 @@ const log = (m) => console.log(`[pack-grabber] ${m}`);
 const fold = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
   .replace(/['’`]/g, '').replace(/&/g, ' and ');
 const words = (s) => fold(s).replace(/[^a-z0-9]+/g, ' ').trim();
+const list = (names) => [names].flat();
+// Same title whatever the romanisation: Rokubō, Rokubo, Rokubou.
+const loose = (s) => words(s).replace(/ou|oo/g, 'o').replace(/uu/g, 'u');
+const nameRegex = (name) => new RegExp(`^${words(name).split(' ').join('[^a-z0-9]+')}(?![a-z0-9])`);
+const VIDEO = /\b(1080p|720p|480p|2160p|x26[45]|h ?26[45]|hevc|blu ?ray|bdrip|bd|dvd(rip)?|web ?dl|vostfr|flac|aac|mkv|avi|mp4|s\d\d|ost|soundtrack|visual novel)\b/;
+
+// Names a release may use. `full` ones identify the series; `short` ones
+// ("Rainbow") are shared by others and need its authors as a second proof.
+function seriesNames(name, media) {
+  const full = [name];
+  const short = [];
+  const authors = [];
+  const add = (to, n) => {
+    if (n && words(n).length >= 3 && /[a-z]/.test(words(n)) && ![...full, ...short].some((x) => words(x) === words(n))) to.push(n);
+  };
+  if (media) {
+    add(full, media.title.romaji);
+    add(full, media.title.english);
+    for (const n of media.synonyms || []) if (!/[^\u0000-\u024f\u2010-\u203a]/.test(n)) add(words(n).includes(' ') ? full : short, n);
+    for (const e of (media.staff || {}).edges || []) {
+      if (/^(story|art|original (story|creator))\b/i.test(e.role)) authors.push({ full: words(e.node.name.full || ''), last: words(e.node.name.last || e.node.name.full || '') });
+    }
+  }
+  for (const n of [...full]) {
+    const head = n.split(/\s*[:~]\s*|\s+[-–—]\s+/)[0];
+    if (words(head).length >= 4) add(short, head);
+  }
+  return { full, short, authors: authors.filter((a) => a.last.length >= 2) };
+}
+
+// AniList's entry for this series, or null.
+const sameSeries = (name, year, found) => found
+  .filter((m) => m.format !== 'NOVEL' && [m.title.romaji, m.title.english, ...(m.synonyms || [])].some((t) => t && loose(t) === loose(name)))
+  .sort((a, b) => Math.abs((a.startDate.year || 0) - (year || 0)) - Math.abs((b.startDate.year || 0) - (year || 0)))[0] || null;
 
 const FR_PUBLISHERS = /\b(mangetsu|pika|glenat|kana|ki oon|kioon|kurokawa|kaze|delcourt|tonkam|soleil|doki doki|akata|nobi nobi|vega|dupuis|casterman|meian|noeve|ototo|taifu|komikku|crunchyroll sas|panini france|imho|isan|mana books|michel lafon)\b/;
 const EN_PUBLISHERS = /\b(viz|kodansha comics|kodansha usa|yen press|seven seas|dark horse|vertical|tokyopop|titan|square enix manga|j novel|denpa|one peace|ablaze|udon)\b/;
@@ -61,19 +99,25 @@ function releaseLanguage(title) {
 // Volumes held by a release of exactly this series: { all: true } for a
 // complete one, { ranges: [[1, 33]] }, or null when it is another series, has no
 // volume information, or is numbered differently (omnibus editions...).
-function releaseCoverage(title, seriesName) {
+// `authors` may stand between the name and the volume.
+const OTHER_BOOK = /\b(omnibus|perfect|deluxe|kanzenban|double|triple|3 in 1|2 in 1|artbook|databook|guidebook|novel|roman|anime)\b/;
+function releaseCoverage(title, seriesName, authors = []) {
   const name = words(seriesName);
-  if (/\b(omnibus|perfect|deluxe|kanzenban|double|triple|3 in 1|2 in 1|full colou?r|couleurs?|artbook|databook|guidebook|novel|roman|anime)\b/.test(words(title).replace(name, ' '))) return null;
+  const others = words(title).replace(name, ' ');
+  if (OTHER_BOOK.test(others) || VIDEO.test(others)) return null;
   // The release group in front, then brackets kept only when they say something.
   let t = title.replace(/^\s*(\[[^\]]*\]\s*)+/, '');
   t = t.replace(/[([][^)\]]*[)\]]/g, (b) => (/int[eé]grale|complete?|\bv(ol)?\.?\s*\d|\bt\d|tomes?/i.test(b) ? ` ${b.slice(1, -1)} ` : ' | '));
   t = fold(t).replace(/[._]+/g, ' ').replace(/[–—~]/g, '-').replace(/\s+/g, ' ').trim();
-  const nameRe = new RegExp(`^${name.split(' ').join('[^a-z0-9]+')}(?![a-z0-9])`);
-  const m = t.match(nameRe);
+  const m = t.match(nameRegex(seriesName));
   if (!m) return null;
   // Whatever stands between the name and the first volume marker belongs to the
   // title of another series ("Ao Ashi Brother Foot T01").
-  const rest = t.slice(m[0].length).replace(/^[\s|:,-]+/, '');
+  let rest = t.slice(m[0].length).replace(/^[\s|:,-]+/, '');
+  for (const a of [...authors, ...authors]) {
+    const by = rest.match(nameRegex(a.full)) || rest.match(nameRegex(a.last));
+    if (by) rest = rest.slice(by[0].length).replace(/^[\s|:,&-]+/, '');
+  }
   if (/^(integrale|complete?)\b/.test(rest)) return { all: true };
   const num = '(\\d{1,3})(?!\\d)';
   const marker = '(?:volumes?|vols?|tomes?|v|t|#)?[\\s.]*';
@@ -98,23 +142,52 @@ function releaseCoverage(title, seriesName) {
   return { ranges };
 }
 
+// A release named after the series and nothing else ("Title (2003-2010)
+// (Digital)"): what it holds is only known once it is here.
+function maybeWhole(release, seriesName) {
+  const title = release.title;
+  const others = words(title).replace(words(seriesName), ' ');
+  if (OTHER_BOOK.test(others) || VIDEO.test(others) || /\b(epub|mobi|pdf|chapters?|chapitres?|scan \d+|c\d+|ch ?\d+)\b/.test(others)) return false;
+  if (!(release.size >= 50e6 && release.size <= 60e9)) return false;
+  const t = fold(title.replace(/^\s*(\[[^\]]*\]\s*)+/, '').replace(/[([][^)\]]*[)\]]/g, ' ')).replace(/[._]+/g, ' ').trim();
+  const m = t.match(nameRegex(seriesName));
+  return !!m && /^[^a-z0-9]*((fr|french|vf|en|eng|english|manga|digital|scans?|cbz|cbr|hq|hd|(19|20)\d\d)[^a-z0-9]*)*(-\s*\w+)?$/.test(t.slice(m[0].length));
+}
+
 const covers = (c, n) => !!c && (c.all === true || c.ranges.some(([a, b]) => n >= a && n <= b));
 
-// Best release for the wanted volumes, or null.
-function pickRelease(results, series, wanted, tried, held = {}) {
+// Best release for the wanted volumes, or null. `names` as from seriesNames;
+// `confirmed`: releases an indexer returned for "<short name> <authors>";
+// `refused` collects why the others were left out.
+function pickRelease(results, series, wanted, tried, held = {}, { names = seriesNames(series.name), confirmed = new Set(), refused = [] } = {}) {
   const lang = editionLanguage(series);
+  const no = (r, why) => { refused.push({ title: r.title, why }); };
   const scored = [];
   for (const r of results) {
     const id = releaseId(r);
-    if (r.protocol !== 'torrent' || !(r.seeders > 0) || tried.includes(id)) continue;
+    if (r.protocol !== 'torrent') { no(r, 'not a torrent'); continue; }
+    if (tried.includes(id)) { no(r, 'already tried'); continue; }
+    const t = ` ${words(r.title)} `;
+    const sure = confirmed.has(id) || names.authors.some((a) => t.includes(` ${a.last} `));
+    let coverage = null;
+    let whole = false;
+    for (const n of [...names.full, ...(sure ? names.short : [])]) {
+      coverage = coverage || releaseCoverage(r.title, n, names.authors);
+      whole = whole || maybeWhole(r, n);
+    }
+    if (!coverage && !whole) {
+      no(r, !sure && names.short.some((n) => releaseCoverage(r.title, n, names.authors)) ? 'same short name, authors not confirmed' : 'another series or edition, or no volumes');
+      continue;
+    }
+    if (!(r.seeders > 0)) { no(r, 'nobody shares it'); continue; }
     const rl = releaseLanguage(r.title);
-    if (!rl || (lang && rl !== lang)) continue;
-    const coverage = releaseCoverage(r.title, series.name);
+    if (!rl) { no(r, 'neither English nor French'); continue; }
     // Already opened once: we know exactly what it holds.
-    const count = wanted.filter((n) => (held[id] ? held[id].volumes.includes(n) : covers(coverage, n))).length;
-    if (count) scored.push({ r, id, count, rl });
+    const count = wanted.filter((n) => (held[id] ? held[id].volumes.includes(n) : coverage ? covers(coverage, n) : true)).length;
+    if (!count) { no(r, 'holds none of the missing volumes'); continue; }
+    scored.push({ r, id, count, unsure: !coverage && !held[id], other: rl !== (lang || 'en') });
   }
-  scored.sort((a, b) => (a.rl === b.rl ? 0 : a.rl === 'en' ? -1 : 1) || b.count - a.count || b.r.seeders - a.r.seeders);
+  scored.sort((a, b) => a.other - b.other || a.unsure - b.unsure || b.count - a.count || b.r.seeders - a.r.seeders);
   return scored[0] || null;
 }
 const releaseId = (r) => (r.infoHash || `${r.indexer}|${r.title}|${r.size}`).toLowerCase();
@@ -123,10 +196,10 @@ const releaseId = (r) => (r.infoHash || `${r.indexer}|${r.title}|${r.size}`).toL
 // with other words between the series name and the number: packs often carry a
 // spin-off ("Ao Ashi Brotherfoot - T01") next to the series.
 function fileVolume(file, seriesName, strict = false) {
-  const nameRe = new RegExp(`^${words(seriesName).split(' ').join('[^a-z0-9]+')}(?![a-z0-9])`);
+  const nameRes = list(seriesName).slice().sort((a, b) => words(b).length - words(a).length).map(nameRegex);
   const read = (part) => {
     let t = fold(part.replace(COMIC, '')).replace(/^\s*(\[[^\]]*\]\s*)+/, '').replace(/[._]+/g, ' ').trim();
-    t = t.replace(nameRe, ' ').replace(/[([][^)\]]*[)\]]/g, ' ');
+    t = t.replace(nameRes.find((re) => re.test(t)) || /^$/, ' ').replace(/[([][^)\]]*[)\]]/g, ' ');
     const m = t.match(/(?:^|[^a-z0-9])(?:volume|vol|tome|v|t|#)\s*-?\s*0*(\d{1,3})(?![\d])/);
     if (strict && /[a-z]/.test(m ? t.slice(0, m.index) : t.replace(/\d+.*$/, ''))) return null;
     if (m) return Number(m[1]);
@@ -152,7 +225,53 @@ function mapFiles(files, seriesName, strict = true) {
   return map.size || !strict ? map : mapFiles(files, seriesName, false);
 }
 
-module.exports = { editionLanguage, releaseLanguage, releaseCoverage, covers, pickRelease, fileVolume, mapFiles, words };
+// Volumes shipped as folders of images: volume -> { pages }.
+function mapFolders(files, seriesName) {
+  const map = new Map();
+  for (const f of files) {
+    if (!/\.(jpe?g|png|webp|avif)$/i.test(f.name) || path.basename(f.name).startsWith('.')) continue;
+    const dirs = f.name.split('/').slice(0, -1);
+    let n = null;
+    for (let i = dirs.length - 1; i >= 0 && n === null; i--) n = fileVolume(`${dirs[i]}.zip`, seriesName, true);
+    if (n === null) continue;
+    if (!map.has(n)) map.set(n, []);
+    map.get(n).push(f);
+  }
+  for (const [n, pages] of map) if (pages.length < 20) map.delete(n); // not a whole volume
+  return map;
+}
+
+// Zip without compression (images do not shrink), one page in memory at a time.
+async function zipPages(pages, dest) {
+  const out = await fs.promises.open(dest, 'w');
+  const central = [];
+  let at = 0;
+  const write = async (b) => { await out.write(b); at += b.length; };
+  const sorted = [...pages].sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
+  try {
+    for (const [i, p] of sorted.entries()) {
+      const data = await fs.promises.readFile(p.path);
+      const name = Buffer.from(`${String(i + 1).padStart(4, '0')}${path.extname(p.name).toLowerCase()}`);
+      const h = Buffer.alloc(26); // version, flags, method, time, date, crc, sizes, name length, extra length
+      h.writeUInt16LE(20, 0); h.writeUInt16LE(0x21, 8); h.writeUInt32LE(zlib.crc32(data), 10);
+      h.writeUInt32LE(data.length, 14); h.writeUInt32LE(data.length, 18); h.writeUInt16LE(name.length, 22);
+      const tail = Buffer.alloc(14); // comment length, disk, attributes, offset
+      tail.writeUInt32LE(at, 10);
+      central.push(Buffer.from([0x50, 0x4b, 1, 2, 20, 0]), h, tail, name);
+      await write(Buffer.concat([Buffer.from([0x50, 0x4b, 3, 4]), h, name]));
+      await write(data);
+      if (at > 4e9) throw new Error('volume too large to zip');
+    }
+    const dir = Buffer.concat(central);
+    const end = Buffer.alloc(22);
+    end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(sorted.length, 8); end.writeUInt16LE(sorted.length, 10);
+    end.writeUInt32LE(dir.length, 12); end.writeUInt32LE(at, 16);
+    await write(dir);
+    await write(end);
+  } finally { await out.close(); }
+}
+
+module.exports = { seriesNames, sameSeries, maybeWhole, mapFolders, zipPages, editionLanguage, releaseLanguage, releaseCoverage, covers, pickRelease, fileVolume, mapFiles, words };
 if (require.main !== module) return;
 
 // ---- worker ---------------------------------------------------------------
@@ -208,11 +327,55 @@ async function findSeries(key) {
   return { series, library };
 }
 
-async function search(series) {
+// The series' other names and its authors, from AniList (asked once a month).
+async function namesOf(series, s) {
+  if (s.media !== undefined && Date.now() - (s.mediaAt || 0) < 30 * 24 * 3600e3) return seriesNames(series.name, s.media);
+  const query = 'query($s:String){Page(perPage:10){media(search:$s,type:MANGA){format startDate{year} title{romaji english} synonyms staff(perPage:6){edges{role node{name{full last}}}}}}}';
+  const w = words(series.name).split(' ');
+  // Its search wants its own spelling: shorten the name until it answers.
+  const tries = [...new Set([series.name, w.slice(0, 3).join(' '), w.slice(0, 2).join(' '), w[0]])];
+  try {
+    let media = null;
+    for (const q of tries) {
+      const res = await get('https://graphql.anilist.co', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query, variables: { s: q } }) });
+      media = sameSeries(series.name, series.year, (await res.json()).data.Page.media);
+      if (media) break;
+    }
+    s.media = media;
+    s.mediaAt = Date.now();
+    save();
+  } catch (e) { log(`${series.name}: AniList: ${e.message}`); }
+  return seriesNames(series.name, s.media);
+}
+
+async function prowlarr(text) {
   const ids = JSON.parse(process.env.OMNIBUS_SEED_INDEXERS || '[]').map((i) => `&indexerIds=${i.id}`).join('');
-  const url = `${process.env.OMNIBUS_SETTING_PROWLARR_URL}/api/v1/search?type=search&limit=100&query=${encodeURIComponent(series.name)}`
+  const url = `${process.env.OMNIBUS_SETTING_PROWLARR_URL}/api/v1/search?type=search&limit=100&query=${encodeURIComponent(text)}`
     + (process.env.OMNIBUS_SETTING_PROWLARR_CATEGORIES || '').split(',').filter(Boolean).map((c) => `&categories=${c}`).join('') + ids;
   return (await get(url, { headers: { 'X-Api-Key': process.env.OMNIBUS_SETTING_PROWLARR_KEY } })).json();
+}
+
+// Every name, then the short ones with the authors, which tells which releases
+// of a common title are this series.
+async function search(names) {
+  const found = new Map();
+  const confirmed = new Set();
+  const plain = (n) => words(n);
+  const by = names.authors.slice(0, 2).map((a) => a.last).join(' ');
+  const queries = [...names.full.slice(0, 5), ...names.short.slice(0, 3)].map((n) => [plain(n), false]);
+  if (by) for (const n of names.short.slice(0, 3)) queries.push([`${plain(n)} ${by}`, true]);
+  let failed = null;
+  for (const [text, sure] of new Map(queries)) {
+    try {
+      for (const r of await prowlarr(text)) {
+        const id = releaseId(r);
+        if (!found.has(id)) found.set(id, r);
+        if (sure) confirmed.add(id);
+      }
+    } catch (e) { failed = e; }
+  }
+  if (failed && !found.size) throw failed;
+  return { results: [...found.values()], confirmed };
 }
 
 async function download(release, tag) {
@@ -249,7 +412,10 @@ async function fileAway(key, torrent) {
   const files = (await (await qbit(`torrents/files?hash=${torrent.hash}`)).json())
     .filter((f) => f.priority !== 0)
     .map((f) => ({ name: f.name, size: f.size, path: path.join(torrent.save_path, f.name) }));
-  let volumes = mapFiles(files, series.name);
+  const known = await namesOf(series, state[key]);
+  const names = [...known.full, ...known.short];
+  let volumes = mapFiles(files, names);
+  if (!volumes.size) volumes = new Map([...mapFolders(files, names)].map(([n, pages]) => [n, { name: `${n}.cbz`, pages }]));
   let scratch = null;
   const comics = files.filter((f) => COMIC.test(f.name));
   try {
@@ -262,24 +428,25 @@ async function fileAway(key, torrent) {
         scratch = dest;
         fs.mkdirSync(dest, { recursive: true });
         const out = (await ask({ path: comics[0].path, dest_dir: dest })).files || [];
-        volumes = mapFiles(out.map((p) => ({ name: path.relative(dest, p), size: fs.statSync(p).size, path: p })), series.name);
+        volumes = mapFiles(out.map((p) => ({ name: path.relative(dest, p), size: fs.statSync(p).size, path: p })), names);
       }
     }
     const owned = new Set();
     const issues = await prisma.issue.findMany({ where: { seriesId: series.id, attachedVolumeId: null }, select: { number: true, filePath: true } });
     for (const i of issues) if (i.filePath) owned.add(Number(i.number));
-    const known = new Set(issues.map((i) => Number(i.number)));
+    const listed = new Set(issues.map((i) => Number(i.number)));
     const safe = series.name.replace(/[<>:"/\\|?*]/g, ' - ').replace(/\s+/g, ' ').trim();
     fs.mkdirSync(series.folderPath, { recursive: true });
     const added = [];
     for (const [n, f] of [...volumes].sort((a, b) => a[0] - b[0])) {
-      if (owned.has(n) || !known.has(n)) continue; // only volumes this edition has
+      if (owned.has(n) || !listed.has(n)) continue; // only volumes this edition has
       const dest = path.join(series.folderPath, `${safe} Vol. ${String(n).padStart(3, '0')}${path.extname(f.name).toLowerCase()}`);
       // Copied before a restart, not linked yet: only the scan is missing.
       if (fs.existsSync(dest)) { added.push(n); continue; }
       // A copy: Omnibus writes metadata into it, the torrent keeps seeding.
       const part = path.join(series.folderPath, `.${path.basename(dest)}.part`);
-      await fs.promises.copyFile(f.path, part);
+      if (f.pages) await zipPages(f.pages, part);
+      else await fs.promises.copyFile(f.path, part);
       await fs.promises.rename(part, dest);
       added.push(n);
     }
@@ -367,18 +534,26 @@ async function startDownloads() {
       const [t] = await (await qbit(`torrents/info?hashes=${old[1].hash}`)).json();
       if (t) { s.active = { hash: t.hash, id: old[0], title: old[1].title, at: Date.now() }; save(); continue; }
     }
-    const results = await search(series);
+    const names = await namesOf(series, s);
+    const { results, confirmed } = await search(names);
     s.searchedAt = Date.now();
     save();
-    const best = pickRelease(results, series, wanted, s.tried || [], s.held || {});
-    if (!best) { log(`${series.name}: ${results.length} results, none holds volumes ${wanted.join(', ')}`); continue; }
+    const refused = [];
+    const best = pickRelease(results, series, wanted, s.tried || [], s.held || {}, { names, confirmed, refused });
+    if (!best) {
+      const why = {};
+      for (const x of refused) (why[x.why] = why[x.why] || []).push(x.title);
+      log(`${series.name}: ${results.length} results, none usable for volumes ${wanted.join(', ')} (searched as ${[...names.full, ...names.short].join(' / ')})`);
+      for (const [w1, titles] of Object.entries(why)) log(`  ${titles.length} × ${w1}, e.g. "${titles[0]}"`);
+      continue;
+    }
     const disk = fs.statfsSync(path.dirname(series.folderPath));
     // Twice: the torrent's copy and the library's.
     if (disk.bavail * disk.bsize - 2 * (best.r.size || 0) < KEEP_FREE) { log(`${series.name}: not enough free space for "${best.r.title}"`); continue; }
     try {
       const hash = await download(best.r, `pack-${series.id}-${Date.now()}`);
       s.active = { hash, id: best.id, title: best.r.title, at: Date.now() };
-      log(`${series.name}: downloading "${best.r.title}" (${best.count} of ${wanted.length} missing volumes)`);
+      log(`${series.name}: downloading "${best.r.title}" (${best.unsure ? 'contents unknown' : `${best.count} of ${wanted.length} missing volumes`})`);
     } catch (e) {
       log(`${series.name}: "${best.r.title}" refused: ${e.message}`);
       s.tried = [...(s.tried || []), best.id].slice(-50);
