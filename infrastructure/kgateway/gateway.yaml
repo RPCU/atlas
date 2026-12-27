@@ -39,6 +39,10 @@ spec:
         mode: Terminate
         certificateRefs:
           - name: rpcu-io-wildcard-tls
+        # Post-quantum key exchange first (recorded traffic stays safe from
+        # future quantum computers); clients without it use the next ones.
+        options:
+          kgateway.dev/ecdh-curves: "X25519MLKEM768,X25519,P-256"
     # Kamaji tenant control plane API servers — TLS Passthrough for SNI routing.
     # Same pattern as the internal kcp listener on the "https" gateway, but on
     # the public *.kcp.rpcu.io domain. Each tenant cluster gets its own TLSRoute
