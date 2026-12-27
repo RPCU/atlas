@@ -12,7 +12,7 @@ data:
     keep_count: 1
     session_max_age: 172800
     secure_cookies: true
-    server_url: "https://jellysweep.production.rpcu.lan"
+    server_url: "https://jellysweep.rpcu.io"
 
     # SQLite database persisted on the jellysweep-data PVC
     database:
