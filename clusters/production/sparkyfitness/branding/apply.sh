@@ -9,7 +9,9 @@ put logo.webp images/SparkyFitness.webp
 put icon-192.png images/icons/icon-192x192.png
 put icon-512.png images/icons/icon-512x512.png
 put favicon.png favicon.ico
-V=$(cat "$B"/* | md5sum | cut -c1-8)
+# Changes with the branding and with upstream's page: without the page, browsers keep the old
+# one after an upgrade, whose files are gone (blank page).
+V=$(cat "$B"/* "$W/index.html" | md5sum | cut -c1-8)
 sed -i "s#</head>#<link rel=\"stylesheet\" href=\"/rpcu.css?$V\"></head>#" "$W/index.html"
 # The service worker keeps a copy of these files until their revision changes.
 sed -i -E "s#(url:\"(index\.html|images/icons/[^\"]*)\",revision:\")[0-9a-f]*#\1$V#g" "$W/sw.js"
