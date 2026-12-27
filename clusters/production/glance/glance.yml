@@ -314,6 +314,10 @@ pages:
                 url: https://party.rpcu.io
                 check-url: https://party.rpcu.io/healthz
                 icon: mdi:party-popper
+              - title: Jobs | Bots that find jobs and post them on Discord
+                url: https://jobs.rpcu.io
+                check-url: https://jobs.rpcu.io/healthz
+                icon: mdi:briefcase-search
               - title: Vaultwarden | Your passwords, on all devices
                 url: https://vaultwarden.rpcu.io
                 check-url: https://vaultwarden.rpcu.io/alive

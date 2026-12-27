@@ -1,0 +1,59 @@
+# Login of RPCU Jobs (https://jobs.rpcu.io), deployed by OpenChoreo (hestia
+# projects/testing/jobs.yaml, environment `public`). Any account signs in
+# and has its own bots; `rpcu-admin` shares the team's.
+apiVersion: application.zitadel.didactiklabs.io/v1alpha1
+kind: Oidc
+metadata:
+  name: jobs
+spec:
+  forProvider:
+    accessTokenRoleAssertion: true
+    accessTokenType: OIDC_TOKEN_TYPE_BEARER
+    additionalOrigins: []
+    appType: OIDC_APP_TYPE_WEB
+    authMethodType: OIDC_AUTH_METHOD_TYPE_BASIC
+    clockSkew: 0s
+    devMode: false
+    grantTypes:
+      - OIDC_GRANT_TYPE_AUTHORIZATION_CODE
+    idTokenRoleAssertion: true
+    idTokenUserinfoAssertion: true
+    name: jobs
+    orgId: "369994019545117645"
+    postLogoutRedirectUris:
+      - "*"
+    projectId: "370001231784969038" # public
+    redirectUris:
+      - https://jobs.rpcu.io/auth/callback
+    responseTypes:
+      - OIDC_RESPONSE_TYPE_CODE
+    skipNativeAppSuccessPage: false
+    version: OIDC_VERSION_1_0
+  writeConnectionSecretToRef:
+    name: jobs-oidc
+    namespace: zitadel
+---
+# To Vault, where hestia's SecretReference `jobs` reads it.
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: jobs-oidc
+spec:
+  refreshInterval: 1h
+  secretStoreRefs:
+    - name: vault-backend
+      kind: ClusterSecretStore
+  selector:
+    secret:
+      name: jobs-oidc
+  data:
+    - match:
+        secretKey: attribute.client_id
+        remoteRef:
+          remoteKey: secrets-production/jobs/oidc
+          property: clientId
+    - match:
+        secretKey: attribute.client_secret
+        remoteRef:
+          remoteKey: secrets-production/jobs/oidc
+          property: clientSecret

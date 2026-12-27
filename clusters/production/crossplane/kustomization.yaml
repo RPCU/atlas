@@ -33,4 +33,5 @@ resources:
   - oidc-tally.yaml
   - oidc-announce.yaml
   - oidc-party.yaml
+  - oidc-jobs.yaml
   - oidc-openchoreo-thunderid.yaml
