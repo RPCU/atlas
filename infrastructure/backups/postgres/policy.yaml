@@ -60,7 +60,15 @@ spec:
       matchExpressions:
         - key: kubernetes.io/metadata.name
           operator: In
-          values: ["airtrail", "dawarich", "fitness", "media", "twenty", "vaultwarden"]
+          values:
+            [
+              "airtrail",
+              "dawarich",
+              "fitness",
+              "media",
+              "twenty",
+              "vaultwarden",
+            ]
   paramRef:
     name: postgres-backup
     parameterNotFoundAction: Deny
@@ -77,7 +85,15 @@ spec:
       matchExpressions:
         - key: kubernetes.io/metadata.name
           operator: In
-          values: ["airtrail", "dawarich", "fitness", "media", "twenty", "vaultwarden"]
+          values:
+            [
+              "airtrail",
+              "dawarich",
+              "fitness",
+              "media",
+              "twenty",
+              "vaultwarden",
+            ]
   paramRef:
     name: postgres-restore
     parameterNotFoundAction: Deny
