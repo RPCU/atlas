@@ -271,7 +271,29 @@ async function zipPages(pages, dest) {
   } finally { await out.close(); }
 }
 
-module.exports = { seriesNames, sameSeries, maybeWhole, mapFolders, zipPages, editionLanguage, releaseLanguage, releaseCoverage, covers, pickRelease, fileVolume, mapFiles, words };
+// Volumes to look for, per series. Omnibus searches a series' volumes one after
+// the other; it forgets a search when it restarts, and the request then stays
+// PENDING for ever: one left alone for LOST_AFTER counts as not found.
+const LOST_AFTER = 15 * 60e3;
+function groupRequests(requests, now) {
+  const bySeries = new Map();
+  const at = (d) => (d ? new Date(d).getTime() : 0);
+  const keyOf = (r) => `${r.metadataSource || 'COMICVINE'}:${r.volumeId}`;
+  for (const r of requests) {
+    if (!r.volumeId || r.volumeId === '0') continue;
+    const s = bySeries.get(keyOf(r)) || { busy: false, numbers: [], parkedAt: 0, movedAt: 0, searching: false };
+    bySeries.set(keyOf(r), s);
+    s.movedAt = Math.max(s.movedAt, at(r.updatedAt));
+    if (r.status === 'PENDING') s.searching = true;
+    else s.parkedAt = Math.max(s.parkedAt, at(r.statusNoteAt));
+    if (/^\d+$/.test(r.issueNumber || '')) s.numbers.push(Number(r.issueNumber));
+  }
+  // Omnibus is still searching this series itself: let it finish first.
+  for (const s of bySeries.values()) s.busy = s.searching && now - s.movedAt < LOST_AFTER;
+  return bySeries;
+}
+
+module.exports = { groupRequests, seriesNames, sameSeries, maybeWhole, mapFolders, zipPages, editionLanguage, releaseLanguage, releaseCoverage, covers, pickRelease, fileVolume, mapFiles, words };
 if (require.main !== module) return;
 
 // ---- worker ---------------------------------------------------------------
@@ -299,20 +321,9 @@ const qbit = (ep, params) => get(`${QBIT}/api/v2/${ep}`, params && {
 async function wantedVolumes() {
   const requests = await prisma.request.findMany({
     where: { status: { in: ['NOT_FOUND', 'PENDING'] }, OR: [{ snoozedUntil: null }, { snoozedUntil: { lt: new Date() } }] },
-    select: { volumeId: true, metadataSource: true, issueNumber: true, status: true, statusNoteAt: true },
+    select: { volumeId: true, metadataSource: true, issueNumber: true, status: true, statusNoteAt: true, updatedAt: true },
   });
-  const bySeries = new Map();
-  for (const r of requests) {
-    if (!r.volumeId || r.volumeId === '0') continue;
-    const key = `${r.metadataSource || 'COMICVINE'}:${r.volumeId}`;
-    if (!bySeries.has(key)) bySeries.set(key, { busy: false, numbers: [], parkedAt: 0 });
-    const s = bySeries.get(key);
-    // Omnibus is still searching this series itself: let it finish first.
-    if (r.status === 'PENDING') { s.busy = true; continue; }
-    if (/^\d+$/.test(r.issueNumber || '')) s.numbers.push(Number(r.issueNumber));
-    s.parkedAt = Math.max(s.parkedAt, r.statusNoteAt ? new Date(r.statusNoteAt).getTime() : 0);
-  }
-  return bySeries;
+  return groupRequests(requests, Date.now());
 }
 
 async function findSeries(key) {
