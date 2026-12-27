@@ -21,7 +21,7 @@ const CATEGORY = process.env.QBIT_CATEGORY || 'omnibus';
 // categories ratio PUBLIC_RATIO or PUBLIC_SEED_MINUTES of seeding, whichever
 // comes first. Private trackers (C411...) keep the global rule: their seeding
 // requirements come first.
-const LIMIT_CATEGORIES = (process.env.QBIT_LIMIT_CATEGORIES || 'omnibus,omnibus-imported').split(',');
+const LIMIT_CATEGORIES = (process.env.QBIT_LIMIT_CATEGORIES || 'omnibus,omnibus-imported,omnibus-packs').split(',');
 const PUBLIC_RATIO = process.env.PUBLIC_RATIO || '1';
 const PUBLIC_SEED_MINUTES = process.env.PUBLIC_SEED_MINUTES || '1440';
 

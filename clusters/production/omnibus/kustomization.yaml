@@ -11,8 +11,10 @@ resources:
 configMapGenerator:
   # seed-settings.js: DB-only settings from env at every start;
   # qbit-helper.js: sidecar renaming on-disk content to the torrent name
-  # and limiting public torrents' seeding
+  # and limiting public torrents' seeding;
+  # pack-grabber.js: sidecar downloading packs for requests Omnibus gives up on
   - name: omnibus-seed
     files:
       - seed/seed-settings.js
       - seed/qbit-helper.js
+      - seed/pack-grabber.js
