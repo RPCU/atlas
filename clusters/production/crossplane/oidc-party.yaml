@@ -16,6 +16,7 @@ spec:
     devMode: false
     grantTypes:
       - OIDC_GRANT_TYPE_AUTHORIZATION_CODE
+      - OIDC_GRANT_TYPE_REFRESH_TOKEN # Party asks hourly whether an account still works
     idTokenRoleAssertion: true
     idTokenUserinfoAssertion: true
     name: party
