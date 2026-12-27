@@ -545,7 +545,19 @@ async function startDownloads() {
     const owned = new Set(issues.filter((i) => i.filePath).map((i) => Number(i.number)));
     const total = Math.max(0, ...issues.map((i) => Number(i.number)).filter(Number.isInteger));
     const wanted = [...new Set(w.numbers)].filter((n) => !owned.has(n));
-    if (!wanted.length) continue;
+    if (!wanted.length) {
+      // Here already, but its request was lost while PENDING, which the monitor
+      // never closes: as NOT_FOUND it does.
+      if (w.searching) {
+        const [source, volumeId] = key.split(/:(.*)/s);
+        const { count } = await prisma.request.updateMany({
+          where: { volumeId, metadataSource: source === 'COMICVINE' ? undefined : source, status: 'PENDING', updatedAt: { lt: new Date(Date.now() - LOST_AFTER) } },
+          data: { status: 'NOT_FOUND' },
+        });
+        if (count) { log(`${series.name}: closing ${count} lost request(s)`); await runMonitor(); }
+      }
+      continue;
+    }
     // A pack fetched earlier may hold volumes that were not in the library's
     // list back then: use it again while qBittorrent still has it.
     const old = Object.entries(s.held || {}).find(([id, h]) => !(s.tried || []).includes(id) && wanted.some((n) => h.volumes.includes(n)));
