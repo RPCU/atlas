@@ -275,7 +275,8 @@ async function fileAway(key, torrent) {
     for (const [n, f] of [...volumes].sort((a, b) => a[0] - b[0])) {
       if (owned.has(n) || !known.has(n)) continue; // only volumes this edition has
       const dest = path.join(series.folderPath, `${safe} Vol. ${String(n).padStart(3, '0')}${path.extname(f.name).toLowerCase()}`);
-      if (fs.existsSync(dest)) continue;
+      // Copied before a restart, not linked yet: only the scan is missing.
+      if (fs.existsSync(dest)) { added.push(n); continue; }
       // A copy: Omnibus writes metadata into it, the torrent keeps seeding.
       const part = path.join(series.folderPath, `.${path.basename(dest)}.part`);
       await fs.promises.copyFile(f.path, part);

@@ -119,6 +119,13 @@ spec:
                   name: omnibus-comicvine
                   key: apiKey
                   optional: true
+            # Discord channel told when a requested volume is available.
+            - name: OMNIBUS_DISCORD_WEBHOOK_URL
+              valueFrom:
+                secretKeyRef:
+                  name: omnibus-discord
+                  key: webhookUrl
+                  optional: true
             # GetComics/direct downloads land here.
             - name: OMNIBUS_SETTING_DOWNLOAD_PATH
               value: /media/manga/downloads
