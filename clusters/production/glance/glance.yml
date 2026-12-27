@@ -318,9 +318,6 @@ pages:
                 url: https://vaultwarden.rpcu.io
                 check-url: https://vaultwarden.rpcu.io/alive
                 icon: auto-invert di:vaultwarden
-              - title: ntfy | Notifications on your phone
-                url: https://ntfy.rpcu.io
-                icon: di:ntfy
               - title: zot registry | Container images we publish
                 url: https://zot.rpcu.io
                 # lists for real: the web page also answers when zot hangs
