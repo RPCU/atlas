@@ -1,0 +1,217 @@
+# Paperless and its Redis job queue. The web server, the worker and the scheduler
+# are one container, as upstream ships them.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: paperless
+  labels:
+    app: paperless
+spec:
+  # Single replica on an RWO volume: a surge pod on another node could never
+  # attach it.
+  strategy:
+    type: Recreate
+  replicas: 1
+  selector:
+    matchLabels:
+      app: paperless
+  template:
+    metadata:
+      labels:
+        app: paperless
+    spec:
+      # Must stay false: PAPERLESS_PORT, made from the Service, is a setting.
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # Reading Japanese: upstream installs languages with apt, as root. Kept on
+        # the volume, so this only downloads once.
+        - name: japanese
+          image: ghcr.io/paperless-ngx/paperless-ngx:3.6.3
+          command: ["/bin/bash", "-euc"]
+          args:
+            - |
+              cd /ocr
+              ok() { echo "$SUM  $1" | sha256sum --check --status 2>/dev/null; }
+              ok jpn.traineddata && exit 0
+              curl -fsSL --retry 5 -o new "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/jpn.traineddata"
+              ok new
+              mv new jpn.traineddata
+          env:
+            - name: SUM
+              value: 1f5de9236d2e85f5fdf4b3c500f2d4926f8d9449f28f5394472d9e8d83b91b4d
+          securityContext: &hardened
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              memory: 32Mi
+              cpu: 10m
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: data
+              mountPath: /ocr
+              subPath: ocr
+      containers:
+        - name: paperless
+          image: ghcr.io/paperless-ngx/paperless-ngx:3.6.3
+          securityContext: *hardened
+          resources:
+            requests:
+              memory: 640Mi
+              cpu: 50m
+            limits:
+              memory: 2Gi
+              # Reading a pile of scans must not slow the other apps.
+              cpu: 1500m
+          ports:
+            - name: http
+              containerPort: 8000
+          env:
+            - name: PAPERLESS_URL
+              value: "https://paperless.production.rpcu.lan"
+            - name: PAPERLESS_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: paperless-app
+                  key: secretKey
+            - name: PAPERLESS_REDIS
+              value: "redis://localhost:6379"
+            - name: PAPERLESS_DBENGINE
+              value: postgresql
+            - name: PAPERLESS_DBHOST
+              value: paperless-postgres-rw
+            - name: PAPERLESS_DBPASS
+              valueFrom:
+                secretKeyRef:
+                  name: paperless-db
+                  key: password
+            - name: PAPERLESS_TIME_ZONE
+              value: Europe/Paris
+            - name: PAPERLESS_PROXY_SSL_HEADER
+              value: '["HTTP_X_FORWARDED_PROTO", "https"]'
+            # Files that say what they are, also without Paperless.
+            - name: PAPERLESS_FILENAME_FORMAT
+              value: "{{ created_year }}/{{ correspondent }}/{{ created }} {{ title }}"
+            # jpn comes from the init container.
+            - name: PAPERLESS_OCR_LANGUAGE
+              value: fra+eng+jpn
+            # Small on purpose: one document at a time.
+            - name: PAPERLESS_TASK_WORKERS
+              value: "1"
+            - name: PAPERLESS_THREADS_PER_WORKER
+              value: "1"
+            - name: PAPERLESS_WEBSERVER_WORKERS
+              value: "1"
+            # --- Login: Zitadel only ---
+            - name: PAPERLESS_APPS
+              value: allauth.socialaccount.providers.openid_connect
+            - name: OIDC_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: paperless-oidc
+                  key: attribute.client_id
+            - name: OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: paperless-oidc
+                  key: attribute.client_secret
+            - name: PAPERLESS_SOCIALACCOUNT_PROVIDERS
+              value: >-
+                {"openid_connect": {"OAUTH_PKCE_ENABLED": true, "APPS": [{
+                "provider_id": "zitadel", "name": "Zitadel",
+                "client_id": "$(OIDC_CLIENT_ID)", "secret": "$(OIDC_CLIENT_SECRET)",
+                "settings": {"server_url": "https://rpcu-gabeck.eu1.zitadel.cloud",
+                "token_auth_method": "client_secret_post"}}]}}
+            - name: PAPERLESS_ACCOUNT_DEFAULT_HTTP_PROTOCOL
+              value: https
+            - name: PAPERLESS_DISABLE_REGULAR_LOGIN
+              value: "true"
+            - name: PAPERLESS_REDIRECT_LOGIN_TO_SSO
+              value: "true"
+            - name: PAPERLESS_ACCOUNT_ALLOW_SIGNUPS
+              value: "false"
+            # A new person gets an account without any right: an admin gives them.
+            - name: PAPERLESS_SOCIAL_AUTO_SIGNUP
+              value: "true"
+          startupProbe:
+            # Migrations run before the server listens.
+            httpGet: &health
+              path: /favicon.ico
+              port: http
+              httpHeaders:
+                # Paperless refuses other names, such as the pod's address.
+                - name: Host
+                  value: localhost
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: *health
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet: *health
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 5
+          volumeMounts:
+            - name: data
+              mountPath: /usr/src/paperless/data
+              subPath: data
+            - name: data
+              mountPath: /usr/src/paperless/media
+              subPath: media
+            - name: data
+              mountPath: /usr/share/tesseract-ocr/5/tessdata/jpn.traineddata
+              subPath: ocr/jpn.traineddata
+              readOnly: true
+        # Job queue. Never evicts: that would drop queued documents.
+        - name: redis
+          image: redis:8.12.2-alpine
+          args:
+            - redis-server
+            - --save
+            - "3600 1"
+            - --maxmemory
+            - 128mb
+            - --maxmemory-policy
+            - noeviction
+            - --bind
+            - 127.0.0.1
+          securityContext: *hardened
+          resources:
+            requests:
+              memory: 32Mi
+              cpu: 10m
+            limits:
+              memory: 192Mi
+          readinessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            periodSeconds: 10
+          livenessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            periodSeconds: 20
+            failureThreshold: 5
+          volumeMounts:
+            - name: data
+              mountPath: /data
+              subPath: redis
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: paperless-data

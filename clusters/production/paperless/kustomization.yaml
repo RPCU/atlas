@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: paperless
+resources:
+  - namespace.yaml
+  - secrets.yaml
+  - pushsecret.yaml
+  - cnpg.yaml
+  - pvc.yaml
+  - deploy.yaml
+  - export.yaml
+  - service.yaml
+  - httproute.yaml
