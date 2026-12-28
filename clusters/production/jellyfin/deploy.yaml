@@ -28,7 +28,7 @@ spec:
         # RPCU Party's plugin, from github.com/RPCU/party (jellyfin-bridge/).
         # Built for one Jellyfin version: bump it with the image below.
         - name: party-bridge
-          image: zot.rpcu.io/public/party-bridge:4d057c93
+          image: zot.rpcu.io/public/party-bridge:dd8d8e04
           command:
             - sh
             - -c
@@ -48,7 +48,7 @@ spec:
         # "Keep or delete", from github.com/RPCU/jellysweep (jellyfin-plugin/).
         # Also built for one Jellyfin version.
         - name: jellysweep-button
-          image: zot.rpcu.io/public/jellysweep-jellyfin:53ebcfab
+          image: zot.rpcu.io/public/jellysweep-jellyfin:40c60845
           command:
             - sh
             - -c
