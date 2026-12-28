@@ -1,0 +1,14 @@
+# Per-person Paperless-ngx (infrastructure/paperless), one file each:
+#
+#   apiVersion: rpcu.io/v1alpha1
+#   kind: PaperlessServer
+#   metadata:
+#     name: alice # https://alice.paperless.production.rpcu.lan
+#   spec:
+#     owner: Alice # Zitadel login name, or user id: the only one who gets in
+#     storage: 10Gi
+#     minute: 15 # 0-29, not one another instance uses
+#
+# Removing a file does not delete the instance (prune off).
+resources:
+  - vhang.yaml
