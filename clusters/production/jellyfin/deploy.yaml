@@ -28,7 +28,7 @@ spec:
         # RPCU Party's plugin, from github.com/RPCU/party (jellyfin-bridge/).
         # Built for one Jellyfin version: bump it with the image below.
         - name: party-bridge
-          image: zot.rpcu.io/public/party-bridge:4a8782d1
+          image: zot.rpcu.io/public/party-bridge:a9c659eb
           command:
             - sh
             - -c
@@ -45,10 +45,10 @@ spec:
           volumeMounts:
             - name: config
               mountPath: /config
-        # "Ask to delete" button, from github.com/RPCU/jellysweep (jellyfin-plugin/).
+        # "Ask to keep" and "Ask to delete", from github.com/RPCU/jellysweep (jellyfin-plugin/).
         # Also built for one Jellyfin version.
         - name: jellysweep-button
-          image: zot.rpcu.io/public/jellysweep-jellyfin:37052a76
+          image: zot.rpcu.io/public/jellysweep-jellyfin:b3d8eeb1
           command:
             - sh
             - -c
