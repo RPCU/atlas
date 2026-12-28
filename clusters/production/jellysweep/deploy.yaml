@@ -20,7 +20,7 @@ spec:
         - name: jellysweep
           # RPCU fork (github.com/RPCU/jellysweep, adds deletion and keep requests);
           # bumped by hand, Renovate ignores it.
-          image: zot.rpcu.io/public/jellysweep:v0.16.2-rpcu.d4043e55
+          image: zot.rpcu.io/public/jellysweep:v0.16.2-rpcu.37052a76
           args:
             - serve
           resources:
@@ -44,6 +44,12 @@ spec:
                 secretKeyRef:
                   name: jellysweep-secrets
                   key: session-key
+            # The button in Jellyfin (jellyfin/jellysweep-key.yaml)
+            - name: JELLYSWEEP_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: jellysweep-button
+                  key: key
             - name: JELLYSWEEP_AUTH_OIDC_CLIENT_ID
               valueFrom:
                 secretKeyRef:

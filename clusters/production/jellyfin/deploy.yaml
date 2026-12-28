@@ -28,13 +28,33 @@ spec:
         # RPCU Party's plugin, from github.com/RPCU/party (jellyfin-bridge/).
         # Built for one Jellyfin version: bump it with the image below.
         - name: party-bridge
-          image: zot.rpcu.io/public/party-bridge:6026ce64
+          image: zot.rpcu.io/public/party-bridge:4a8782d1
           command:
             - sh
             - -c
             - |
               d="/config/plugins/RPCU Party Bridge_1.0.0.0"
               mkdir -p "$d" && cp /plugin/PartyBridge.dll "$d/"
+          securityContext:
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+          volumeMounts:
+            - name: config
+              mountPath: /config
+        # "Ask to delete" button, from github.com/RPCU/jellysweep (jellyfin-plugin/).
+        # Also built for one Jellyfin version.
+        - name: jellysweep-button
+          image: zot.rpcu.io/public/jellysweep-jellyfin:37052a76
+          command:
+            - sh
+            - -c
+            - |
+              d="/config/plugins/Jellysweep Button_1.0.0.0"
+              mkdir -p "$d" && cp /plugin/JellysweepButton.dll "$d/"
           securityContext:
             runAsUser: 0
             allowPrivilegeEscalation: false
@@ -58,6 +78,16 @@ spec:
             # Older sign-in links name the sign-in plugin's provider only.
             - name: PARTY_BRIDGE_PROVIDER
               value: zitadel
+            # Turns on the "Watch together" button in the web page.
+            - name: PARTY_URL
+              value: https://party.rpcu.io
+            - name: JELLYSWEEP_URL
+              value: http://jellysweep:3002
+            - name: JELLYSWEEP_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: jellysweep-button
+                  key: key
             - name: DOTNET_SYSTEM_IO_DISABLESTATX
               value: "1"
           resources:

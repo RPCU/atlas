@@ -1,0 +1,30 @@
+# Key between Jellysweep and its button in Jellyfin, generated once here. It opens
+# Jellysweep's /plugin routes only: ask for a deletion, see what leaves soon.
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: jellysweep-button
+spec:
+  length: 48
+  digits: 10
+  symbols: 0
+  noUpper: false
+  allowRepeat: true
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: jellysweep-button
+spec:
+  refreshInterval: "0"
+  target:
+    name: jellysweep-button
+    template:
+      data:
+        key: "{{ .password }}"
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: jellysweep-button
