@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Paperless · RPCU</title>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: hsl(222 44% 11%);
+        --card: hsl(222 40% 16.5%);
+        --line: hsl(222 30% 26%);
+        --text: hsl(215 35% 90%);
+        --dim: hsl(217 20% 68%);
+        --primary: hsl(199 76% 58%);
+        --on-primary: hsl(222 50% 9%);
+        --bad: hsl(352 80% 69%);
+      }
+      @media (prefers-color-scheme: light) {
+        :root {
+          color-scheme: light;
+          --bg: hsl(212 40% 95%);
+          --card: #fff;
+          --line: hsl(214 28% 84%);
+          --text: hsl(220 40% 17%);
+          --dim: hsl(218 18% 40%);
+          --primary: hsl(219 52% 34%);
+          --on-primary: #fff;
+          --bad: hsl(352 70% 42%);
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+      main {
+        width: 100%;
+        max-width: 420px;
+        padding: 32px 28px;
+        border-radius: 16px;
+        border: 1px solid var(--line);
+        background: var(--card);
+        text-align: center;
+      }
+      img {
+        width: 64px;
+        height: 64px;
+      }
+      h1 {
+        margin: 12px 0 4px;
+        font-size: 1.5rem;
+      }
+      p {
+        margin: 0 0 20px;
+        color: var(--dim);
+      }
+      input {
+        width: 100%;
+        margin-bottom: 12px;
+        padding: 10px 12px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        outline: 0;
+        background: var(--bg);
+        color: var(--text);
+        font: inherit;
+      }
+      input:focus {
+        border-color: var(--primary);
+      }
+      ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        text-align: left;
+      }
+      li + li {
+        margin-top: 8px;
+      }
+      .row {
+        display: flex;
+        align-items: baseline;
+        padding: 12px 14px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--bg);
+        color: var(--text);
+        text-decoration: none;
+        overflow: hidden;
+        white-space: nowrap;
+      }
+      a.row:hover,
+      a.row:focus {
+        border-color: var(--primary);
+        outline: 0;
+      }
+      .lock {
+        display: inline-block;
+        margin: 6px 14px 0;
+        color: var(--primary);
+        font-size: 0.9rem;
+      }
+      .row.off {
+        opacity: 0.6;
+      }
+      b {
+        flex-shrink: 0;
+        font-weight: 600;
+      }
+      .suffix,
+      .note {
+        color: var(--dim);
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .note {
+        margin-left: auto;
+        padding-left: 8px;
+        font-size: 0.85rem;
+      }
+      .status {
+        min-height: 1.5em;
+        margin: 0;
+        color: var(--dim);
+      }
+      .status.error {
+        color: var(--bad);
+      }
+      .status button {
+        margin-left: 6px;
+        padding: 2px 10px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--bg);
+        color: var(--text);
+        font: inherit;
+        cursor: pointer;
+      }
+      .help {
+        margin: 20px 0 0;
+        font-size: 0.9rem;
+      }
+      .help a {
+        color: var(--primary);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="/logo.png" alt="RPCU" />
+      <h1>Paperless</h1>
+      <p>
+        Scanned papers, searchable. Each person has their own server; only they
+        can sign in.
+      </p>
+      <input
+        id="filter"
+        type="search"
+        placeholder="Filter"
+        aria-label="Filter servers"
+        autocomplete="off"
+        autocapitalize="none"
+        spellcheck="false"
+        hidden
+      />
+      <ul id="list"></ul>
+      <p class="status" id="status" role="status">Loading…</p>
+      <noscript>
+        <p class="status error">This page needs JavaScript.</p>
+      </noscript>
+      <p class="help">
+        No server yet?
+        <a href="https://docs.rpcu.io/services/paperless">How to get one</a>
+      </p>
+    </main>
+    <script>
+      // /instances is the PaperlessServer list from the Kubernetes API, in the
+      // Table format of `kubectl get paperlessserver` (see Caddyfile).
+      const SUFFIX = ".paperless.production.rpcu.lan";
+      // Same rule as the PaperlessServer name: DNS label, at most 30 characters.
+      const valid = /^[a-z0-9]([-a-z0-9]{0,28}[a-z0-9])?$/;
+      const list = document.getElementById("list");
+      const status = document.getElementById("status");
+      const filter = document.getElementById("filter");
+      let servers = [];
+
+      function last() {
+        try {
+          return localStorage.getItem("paperless-name");
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function parse(table) {
+        const columns = (table.columnDefinitions || []).map((c) => c.name);
+        const name = columns.indexOf("Name");
+        const ready = columns.indexOf("Ready");
+        if (name < 0 || ready < 0 || !Array.isArray(table.rows)) {
+          throw new Error("unexpected answer");
+        }
+        return table.rows
+          .map((row) => ({
+            name: String(row.cells[name]),
+            ready: row.cells[ready] === "True",
+          }))
+          .filter((s) => valid.test(s.name));
+      }
+
+      function render() {
+        const query = filter.value.trim().toLowerCase();
+        const mine = last();
+        const shown = servers
+          .filter((s) => s.name.includes(query))
+          .sort(
+            (a, b) =>
+              (b.name === mine) - (a.name === mine) ||
+              a.name.localeCompare(b.name),
+          );
+        list.replaceChildren(
+          ...shown.map((s) => {
+            const item = document.createElement("li");
+            const row = document.createElement(s.ready ? "a" : "div");
+            row.className = s.ready ? "row" : "row off";
+            const name = document.createElement("b");
+            const suffix = document.createElement("span");
+            name.textContent = s.name;
+            suffix.className = "suffix";
+            suffix.textContent = SUFFIX;
+            row.append(name, suffix);
+            if (s.ready) {
+              row.href = "https://" + s.name + SUFFIX + "/";
+              row.addEventListener("click", () => {
+                try {
+                  localStorage.setItem("paperless-name", s.name);
+                } catch (e) {}
+              });
+            } else {
+              const note = document.createElement("span");
+              note.className = "note";
+              note.textContent = "being set up";
+              row.append(note);
+            }
+            item.append(row);
+            if (s.ready && s.name === mine) {
+              const lock = document.createElement("a");
+              lock.className = "lock";
+              lock.href = row.href + "lock/";
+              lock.textContent = "Lock a PDF, then add it";
+              item.append(lock);
+            }
+            return item;
+          }),
+        );
+        filter.hidden = servers.length <= 6;
+        status.className = "status";
+        status.textContent = servers.length
+          ? shown.length
+            ? ""
+            : "No match."
+          : "No server yet.";
+      }
+
+      function failed() {
+        // Keep showing the last list we got, if any.
+        if (servers.length) return;
+        const retry = document.createElement("button");
+        retry.type = "button";
+        retry.textContent = "Retry";
+        retry.addEventListener("click", load);
+        status.className = "status error";
+        status.replaceChildren("Could not load the servers.", retry);
+      }
+
+      async function load() {
+        try {
+          const answer = await fetch("/instances", { cache: "no-store" });
+          if (!answer.ok) throw new Error(answer.status);
+          servers = parse(await answer.json());
+          render();
+        } catch (e) {
+          failed();
+        }
+      }
+
+      filter.addEventListener("input", render);
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") load();
+      });
+      setInterval(() => {
+        if (document.visibilityState === "visible") load();
+      }, 60000);
+      load();
+    </script>
+  </body>
+</html>

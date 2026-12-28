@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lock a PDF · Paperless</title>
+    <link rel="icon" type="image/png" href="/lock/favicon.png" />
+    <link rel="stylesheet" href="/lock/lock.css" />
+  </head>
+  <body>
+    <main>
+      <img src="/lock/logo.png" alt="RPCU" />
+      <h1>Lock a PDF</h1>
+      <p>
+        Your browser locks it here, on this device. Only the locked file is
+        sent; the password never leaves this page.
+      </p>
+      <form id="form">
+        <label id="drop">
+          <span id="picked">Choose PDFs, or drop them here</span>
+          <input
+            id="files"
+            type="file"
+            accept="application/pdf,.pdf"
+            multiple
+          />
+        </label>
+        <label
+          >Title in Paperless
+          <input id="title" type="text" maxlength="128" autocomplete="off" />
+          <small id="titlenote">
+            Stays readable: search finds locked files by title and tags only.
+          </small>
+        </label>
+        <label
+          >Password
+          <input
+            id="password"
+            type="password"
+            autocomplete="new-password"
+            minlength="8"
+            required
+          />
+        </label>
+        <label
+          >Password again
+          <input
+            id="again"
+            type="password"
+            autocomplete="new-password"
+            required
+          />
+        </label>
+        <label class="check"
+          ><input id="show" type="checkbox" /> Show the password</label
+        >
+        <p class="warn">
+          Without the password nobody can open the file, you included. Save it
+          in Vaultwarden first.
+        </p>
+        <div class="buttons">
+          <button id="send" type="submit" value="send">
+            Lock and add to Paperless
+          </button>
+          <button id="save" type="submit" value="save" class="quiet">
+            Lock and download
+          </button>
+        </div>
+      </form>
+      <ul id="results" aria-live="polite"></ul>
+      <p class="links"><a href="/">Open Paperless</a></p>
+      <noscript><p class="warn">This page needs JavaScript.</p></noscript>
+    </main>
+    <script src="/lock/qpdf.js"></script>
+    <script src="/lock/lock.js"></script>
+  </body>
+</html>

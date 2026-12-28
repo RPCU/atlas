@@ -31,7 +31,7 @@ rules:
     resources: ["certificates"]
     verbs: *all
   - apiGroups: ["gateway.networking.k8s.io"]
-    resources: ["listenersets", "httproutes"]
+    resources: ["listenersets", "httproutes", "referencegrants"]
     verbs: *all
   - apiGroups: ["external-secrets.io"]
     resources: ["externalsecrets"]

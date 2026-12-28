@@ -1,0 +1,122 @@
+# The portal: lists the per-person Paperless servers, read live from the
+# Kubernetes API by Caddy (portal/Caddyfile), and serves the "Lock a PDF" page of
+# each of them (lock/). Stateless.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: paperless-portal
+  labels:
+    app: paperless-portal
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: paperless-portal
+  template:
+    metadata:
+      labels:
+        app: paperless-portal
+    spec:
+      serviceAccountName: paperless-portal
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: caddy
+          image: docker.io/library/caddy:2.11.9-alpine
+          command:
+            - caddy
+            - run
+            - --config
+            - /portal/Caddyfile
+            - --adapter
+            - caddyfile
+          env:
+            # The image's /config and /data are not writable here.
+            - name: XDG_CONFIG_HOME
+              value: /tmp/config
+            - name: XDG_DATA_HOME
+              value: /tmp/data
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 5m
+              memory: 24Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: portal
+              mountPath: /portal
+            - name: lock
+              mountPath: /lock
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: portal
+          configMap:
+            name: paperless-portal
+        - name: lock
+          configMap:
+            name: paperless-lock
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: paperless-portal
+spec:
+  selector:
+    app: paperless-portal
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+# The portal lists the PaperlessServer instances (names and readiness).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: paperless-portal
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: paperless-portal
+rules:
+  - apiGroups: ["rpcu.io"]
+    resources: ["paperlessservers"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: paperless-portal
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: paperless-portal
+subjects:
+  - kind: ServiceAccount
+    name: paperless-portal
+    namespace: paperless
