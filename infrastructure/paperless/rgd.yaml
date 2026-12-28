@@ -183,7 +183,7 @@ spec:
           apps.py: |
             import os
 
-            from django.apps import AppConfig
+            from django.apps import AppConfig, apps
             from django.db.models.signals import post_migrate
 
             OWNER = os.environ["RPCU_OWNER"]
@@ -231,7 +231,8 @@ spec:
                 def ready(self):
                     from allauth.socialaccount.signals import pre_social_login
 
-                    post_migrate.connect(create_owner, sender=self)
+                    # Not sender=self: Django skips apps without models.
+                    post_migrate.connect(create_owner, sender=apps.get_app_config("auth"))
                     pre_social_login.connect(only_owner)
 
     - id: password
