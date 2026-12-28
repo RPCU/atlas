@@ -48,7 +48,7 @@ spec:
         # "Keep or delete", from github.com/RPCU/jellysweep (jellyfin-plugin/).
         # Also built for one Jellyfin version.
         - name: jellysweep-button
-          image: zot.rpcu.io/public/jellysweep-jellyfin:40c60845
+          image: zot.rpcu.io/public/jellysweep-jellyfin:50eb8649
           command:
             - sh
             - -c
