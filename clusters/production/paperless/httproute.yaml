@@ -1,6 +1,5 @@
-# Internal only (NetBird), and it must stay so: private papers, stored readable.
-# No oauth2-proxy: login is Paperless's own Zitadel login, and its phone apps use
-# API tokens, which a proxy login would block.
+# The apex is allowed in this namespace only (infrastructure/paperless/
+# hostname-policy.yaml); instances get <name>.paperless.production.rpcu.lan.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -10,16 +9,8 @@ spec:
     - name: https
       namespace: kgateway-system
   hostnames:
-    - "paperless.production.rpcu.lan"
+    - paperless.production.rpcu.lan
   rules:
-    - matches:
-        - path:
-            type: PathPrefix
-            value: /
-      # Large scans from a phone take longer than the default 15s.
-      timeouts:
-        request: "600s"
-        backendRequest: "600s"
-      backendRefs:
-        - name: paperless
-          port: 8000
+    - backendRefs:
+        - name: paperless-portal
+          port: 8080

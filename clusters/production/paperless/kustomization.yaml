@@ -3,13 +3,6 @@ kind: Kustomization
 namespace: paperless
 resources:
   - namespace.yaml
-  - secrets.yaml
-  - pushsecret.yaml
-  - cnpg.yaml
-  - pvc.yaml
-  - deploy.yaml
-  - export.yaml
-  - service.yaml
   - httproute.yaml
   - portal.yaml
 # Images are stored as *.img: Flux drops *.png from the source artifact.
