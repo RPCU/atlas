@@ -206,3 +206,9 @@ nav a[aria-current] {
   margin: 8px 0 0;
   padding: 6px 14px;
 }
+.found small {
+  margin: 0;
+}
+[hidden] {
+  display: none !important;
+}

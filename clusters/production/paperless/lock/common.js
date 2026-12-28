@@ -58,11 +58,21 @@ async function api(path, options = {}) {
   const answer = await fetch(path, {
     credentials: "same-origin",
     ...options,
-    headers: { Accept: "application/json", "X-CSRFToken": cookie("csrftoken") },
+    headers: {
+      Accept: "application/json",
+      "X-CSRFToken": cookie("csrftoken"),
+      ...options.headers,
+    },
   });
   if (answer.status === 401 || answer.status === 403) throw new SignedOut();
   if (!answer.ok) throw new Error("Paperless answered " + answer.status + ".");
   return answer;
+}
+
+// The id of the tag of locked files, or null when there is none yet.
+async function lockedTag() {
+  const answer = await api("/api/tags/?page_size=1&name__iexact=Locked");
+  return (await answer.json()).results[0]?.id ?? null;
 }
 
 const signIn = () => ({

@@ -6,6 +6,9 @@ const shares = !!navigator.canShare;
 let busy = false;
 let chosen = null; // { id, title } of a document in Paperless
 let asked = 0;
+let next = 2;
+let tag = null;
+let senders = new Map();
 
 async function unlock(bytes, password) {
   const open = await qpdf(bytes, ["--password=" + password, "--decrypt"]);
@@ -34,50 +37,79 @@ function show() {
   }
 }
 
-async function find() {
-  const mine = ++asked;
-  const query = new URLSearchParams({
-    page_size: "6",
-    ordering: "-added",
-    fields: "id,title,created",
+function choice(d) {
+  const button = document.createElement("button");
+  const about = document.createElement("small");
+  button.type = "button";
+  button.className = "quiet";
+  button.dataset.id = d.id;
+  about.textContent = [d.created, senders.get(d.correspondent)]
+    .filter(Boolean)
+    .join(" · ");
+  button.append(d.title, about);
+  button.addEventListener("click", () => {
+    chosen = { id: d.id, title: d.title };
+    files.value = "";
+    show();
+    $("password").focus();
   });
+  return button;
+}
+
+function line(...content) {
+  const li = document.createElement("li");
+  li.append(...content);
+  return li;
+}
+
+// Locked files only, unless asked otherwise. `page` > 1 adds to the list.
+async function find(page = 1) {
+  const mine = ++asked;
+  const every = $("every").checked;
   const words = $("search").value.trim();
-  if (words) query.set("title__icontains", words);
-  let items;
+  $("more").hidden = true;
+  let lines;
   try {
-    const answer = await (await api("/api/documents/?" + query)).json();
-    if (mine !== asked) return;
-    items = answer.results.map((d) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "quiet";
-      button.dataset.id = d.id;
-      button.textContent = d.title;
-      button.addEventListener("click", () => {
-        chosen = { id: d.id, title: d.title };
-        files.value = "";
-        show();
-        $("password").focus();
+    if (page === 1) {
+      const [found, people] = await Promise.all([
+        lockedTag(),
+        api("/api/correspondents/?page_size=1000").then((a) => a.json()),
+      ]);
+      if (mine !== asked) return;
+      tag = found;
+      senders = new Map(people.results.map((p) => [p.id, p.name]));
+    }
+    let answer = { results: [], next: null };
+    if (every || tag !== null) {
+      const query = new URLSearchParams({
+        page,
+        page_size: "10",
+        ordering: "-added",
+        fields: "id,title,created,correspondent",
       });
-      return button;
-    });
-    if (!items.length) items = ["Nothing with that title."];
+      if (!every) query.set("tags__id__all", tag);
+      if (words) query.set("title__icontains", words);
+      answer = await (await api("/api/documents/?" + query)).json();
+      if (mine !== asked) return;
+    }
+    lines = answer.results.map((d) => line(choice(d)));
+    if (!lines.length && page === 1) {
+      const what = every ? "document" : "locked file";
+      lines = [line(words ? `No ${what} with that title.` : `No ${what} yet.`)];
+    }
+    next = page + 1;
+    $("more").hidden = !answer.next;
   } catch (error) {
     if (mine !== asked) return;
     if (error instanceof SignedOut) {
       const a = document.createElement("a");
       a.href = signIn().href;
       a.textContent = "Sign in to see your documents";
-      items = [a];
-    } else items = [error.message];
+      lines = [line(a)];
+    } else lines = [line(error.message)];
   }
-  $("found").replaceChildren(
-    ...items.map((item) => {
-      const li = document.createElement("li");
-      li.append(item);
-      return li;
-    }),
-  );
+  if (page === 1) $("found").replaceChildren(...lines);
+  else $("found").append(...lines);
   show();
 }
 
@@ -148,10 +180,12 @@ $("show").addEventListener("change", () => {
 let typing;
 $("search").addEventListener("input", () => {
   clearTimeout(typing);
-  typing = setTimeout(find, 250);
+  typing = setTimeout(() => find(), 250);
 });
 $("search").addEventListener("keydown", (event) => {
   if (event.key === "Enter") event.preventDefault();
 });
+$("every").addEventListener("change", () => find());
+$("more").addEventListener("click", () => find(next));
 drops(files, () => !busy);
 find();

@@ -26,10 +26,25 @@ async function lock(bytes, password) {
   return new Blob([locked], { type: "application/pdf" });
 }
 
-async function send(blob, name, title) {
+// matching_algorithm 0: Paperless must never put this tag on a file by itself.
+async function newLockedTag() {
+  const answer = await api("/api/tags/", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      name: "Locked",
+      color: "#2a4a86",
+      matching_algorithm: 0,
+    }),
+  });
+  return (await answer.json()).id;
+}
+
+async function send(blob, name, title, tag) {
   const body = new FormData();
   body.append("document", blob, name);
   if (title) body.append("title", title);
+  body.append("tags", tag);
   await api("/api/documents/post_document/", { method: "POST", body });
 }
 
@@ -52,7 +67,7 @@ form.addEventListener("submit", async (event) => {
   let failed = false;
   try {
     // Before the work, not after.
-    if (sending) await api("/api/documents/?page_size=1&fields=id");
+    const tag = sending ? ((await lockedTag()) ?? (await newLockedTag())) : 0;
     for (const file of chosen) {
       const say = row(file.name);
       try {
@@ -67,7 +82,7 @@ form.addEventListener("submit", async (event) => {
           const title =
             (chosen.length === 1 && $("title").value.trim()) ||
             file.name.replace(/\.pdf$/i, "");
-          await send(blob, file.name, title);
+          await send(blob, file.name, title, tag);
           say("Locked and sent. It shows up in Paperless in a moment.", "ok");
         } else {
           const link = {
