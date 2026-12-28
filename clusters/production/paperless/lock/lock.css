@@ -1,0 +1,168 @@
+:root {
+  color-scheme: dark;
+  --bg: hsl(222 44% 11%);
+  --card: hsl(222 40% 16.5%);
+  --line: hsl(222 30% 26%);
+  --text: hsl(215 35% 90%);
+  --dim: hsl(217 20% 68%);
+  --primary: hsl(199 76% 58%);
+  --on-primary: hsl(222 50% 9%);
+  --bad: hsl(352 80% 69%);
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --bg: hsl(212 40% 95%);
+    --card: #fff;
+    --line: hsl(214 28% 84%);
+    --text: hsl(220 40% 17%);
+    --dim: hsl(218 18% 40%);
+    --primary: hsl(219 52% 34%);
+    --on-primary: #fff;
+    --bad: hsl(352 70% 42%);
+  }
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--bg);
+  color: var(--text);
+  font:
+    16px/1.5 system-ui,
+    sans-serif;
+}
+main {
+  width: 100%;
+  max-width: 420px;
+  padding: 32px 28px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  text-align: center;
+}
+img {
+  width: 64px;
+  height: 64px;
+}
+h1 {
+  margin: 12px 0 4px;
+  font-size: 1.5rem;
+}
+p {
+  margin: 0 0 20px;
+  color: var(--dim);
+}
+form {
+  display: grid;
+  gap: 14px;
+  text-align: left;
+}
+label {
+  display: block;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+small {
+  display: block;
+  margin-top: 4px;
+  color: var(--dim);
+  font-weight: 400;
+}
+input[type="text"],
+input[type="password"] {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-weight: 400;
+}
+input:disabled {
+  opacity: 0.5;
+}
+input:focus-visible,
+button:focus-visible,
+a:focus-visible,
+#drop:focus-within {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+#drop {
+  position: relative;
+  padding: 26px 12px;
+  border: 2px dashed var(--line);
+  border-radius: 12px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+#drop input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.check {
+  font-weight: 400;
+}
+.warn {
+  margin: 0;
+  font-size: 0.9rem;
+}
+.buttons {
+  display: grid;
+  gap: 8px;
+}
+button {
+  padding: 11px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+button.quiet {
+  border-color: var(--line);
+  background: transparent;
+  color: var(--text);
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+ul {
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+li {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+li b {
+  display: block;
+}
+li.bad span {
+  color: var(--bad);
+}
+a {
+  color: var(--primary);
+}
+.links {
+  margin: 20px 0 0;
+}

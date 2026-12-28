@@ -11,3 +11,21 @@ resources:
   - export.yaml
   - service.yaml
   - httproute.yaml
+  - portal.yaml
+# Images are stored as *.img: Flux drops *.png from the source artifact.
+configMapGenerator:
+  - name: paperless-portal
+    files:
+      - portal/Caddyfile
+      - portal/index.html
+      - logo.png=portal/logo.img
+      - favicon.png=portal/favicon.img
+  # qpdf.js and qpdf.wasm(.gz) are the files of npm @neslinesli93/qpdf-wasm 0.3.1,
+  # unchanged but for the gzip.
+  - name: paperless-lock
+    files:
+      - lock/index.html
+      - lock/lock.js
+      - lock/lock.css
+      - lock/qpdf.js
+      - lock/qpdf.wasm.gz

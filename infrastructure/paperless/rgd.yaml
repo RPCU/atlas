@@ -535,6 +535,34 @@ spec:
               timeouts:
                 request: 600s
                 backendRequest: 600s
+            # "Lock a PDF" (clusters/production/paperless/lock): on this address so
+            # that it can use the visitor's session here.
+            - matches:
+                - path:
+                    type: PathPrefix
+                    value: /lock
+              backendRefs:
+                - name: paperless-portal
+                  namespace: ${lockGrant.metadata.namespace}
+                  port: 8080
+
+    # Lets the route above reach the portal's Service.
+    - id: lockGrant
+      template:
+        apiVersion: gateway.networking.k8s.io/v1
+        kind: ReferenceGrant
+        metadata:
+          name: lock-${schema.metadata.name}
+          namespace: paperless
+        spec:
+          from:
+            - group: gateway.networking.k8s.io
+              kind: HTTPRoute
+              namespace: ${ns.metadata.name}
+          to:
+            - group: ""
+              kind: Service
+              name: paperless-portal
 
     # Paperless's own export: the documents and a manifest with all the rest, which
     # `document_importer` reads into an empty Paperless of the same version.
