@@ -149,6 +149,9 @@ spec:
                   from: Same
               tls:
                 mode: Terminate
+                options:
+                  # Post-quantum key exchange first, as on the external Gateway.
+                  kgateway.dev/ecdh-curves: "X25519MLKEM768,X25519,P-256"
                 certificateRefs:
                   - group: ""
                     kind: Secret
