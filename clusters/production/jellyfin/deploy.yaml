@@ -28,7 +28,7 @@ spec:
         # RPCU Party's plugin, from github.com/RPCU/party (jellyfin-bridge/).
         # Built for one Jellyfin version: bump it with the image below.
         - name: party-bridge
-          image: zot.rpcu.io/public/party-bridge:b5b450fb
+          image: zot.rpcu.io/public/party-bridge:a917d373
           command:
             - sh
             - -c
