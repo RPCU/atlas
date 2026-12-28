@@ -530,7 +530,8 @@ with `kustomize.toolkit.fluxcd.io/prune: disabled`):
     is no user at all, anyone who reaches the page can sign up as admin**: after an empty start,
     create one at once with `manage.py createsuperuser`.
   - `export.yaml` - CronJob `paperless-export` (00:03, 06:03, 12:03, 18:03 UTC), upstream's
-    `document_exporter` into subPath `export`, on the pod's node (RWO volume). **Restore**:
+    `document_exporter` into subPath `export`, on the pod's node (RWO volume). Keep its
+    `sync`: a snapshot taken right after an export had empty files. **Restore**:
     `document_importer` into an empty Paperless of the same version.
   - Backups: `backups/volumes/paperless.yaml` (30 min after each export; 8 six-hourly, 14 daily,
     8 weekly, 12 monthly copies), `backups/postgres/paperless` (03:10 UTC).

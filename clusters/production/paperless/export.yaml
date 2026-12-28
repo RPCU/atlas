@@ -43,12 +43,15 @@ spec:
           containers:
             - name: export
               image: ghcr.io/paperless-ngx/paperless-ngx:3.6.3
-              command: ["python3", "manage.py", "document_exporter"]
+              command: ["/bin/bash", "-euc"]
               args:
-                - /usr/src/paperless/export
-                - --delete
-                - --use-filename-format
-                - --no-progress-bar
+                - |
+                  to=/usr/src/paperless/export
+                  python3 manage.py document_exporter "$to" --delete --use-filename-format --no-progress-bar
+                  # The backup is a snapshot of the disk: what isn't written yet
+                  # would be an empty file in it.
+                  sync
+                  python3 -c 'import json, sys; print(len(json.load(open(sys.argv[1]))), "entries")' "$to/manifest.json"
               workingDir: /usr/src/paperless/src
               env:
                 - name: PAPERLESS_SECRET_KEY
