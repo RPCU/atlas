@@ -505,7 +505,7 @@ pages:
                 icon: mdi:handshake
               - title: Paperless | Your papers, scanned and searchable
                 url: https://paperless.production.rpcu.lan
-                check-url: https://paperless.production.rpcu.lan/favicon.ico
+                check-url: https://paperless.production.rpcu.lan/health
                 icon: mdi:file-document-multiple
           - type: monitor
             title: Infrastructure

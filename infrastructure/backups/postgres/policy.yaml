@@ -66,7 +66,6 @@ spec:
               "dawarich",
               "fitness",
               "media",
-              "paperless",
               "twenty",
               "vaultwarden",
             ]
@@ -92,7 +91,6 @@ spec:
               "dawarich",
               "fitness",
               "media",
-              "paperless",
               "twenty",
               "vaultwarden",
             ]
@@ -116,7 +114,7 @@ spec:
     - name: openchoreo-apps
       expression: request.userInfo.username.startsWith('system:serviceaccount:dp-')
   validations:
-    - expression: request.namespace in ['airtrail', 'dawarich', 'fitness', 'media', 'paperless', 'twenty', 'vaultwarden']
+    - expression: request.namespace in ['airtrail', 'dawarich', 'fitness', 'media', 'twenty', 'vaultwarden']
       message: There is no database to back up here.
 ---
 apiVersion: admissionregistration.k8s.io/v1
