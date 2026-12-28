@@ -1,52 +1,8 @@
 // Locks PDFs with qpdf (WebAssembly) in the browser, then sends the locked file
 // to the Paperless this page is served by, with the visitor's own session.
-const $ = (id) => document.getElementById(id);
 const form = $("form");
 const files = $("files");
 let busy = false;
-
-function row(name) {
-  const item = document.createElement("li");
-  const title = document.createElement("b");
-  const state = document.createElement("span");
-  title.textContent = name;
-  item.append(title, state);
-  $("results").prepend(item);
-  return (text, kind, link) => {
-    state.textContent = text;
-    item.className = kind || "";
-    if (link) {
-      const a = document.createElement("a");
-      a.href = link.href;
-      a.textContent = link.text;
-      if (link.download) a.download = link.download;
-      state.append(" ", a);
-    }
-  };
-}
-
-// qpdf runs once per instance: a fresh one for every call. This build gives no
-// usable answer to --is-encrypted, --requires-password and the like (always 2),
-// so only "it worked" (0, or 3 = with warnings) counts. Not --check: it prints
-// the password to the console.
-async function qpdf(input, args) {
-  const run = await Module({
-    locateFile: () => "/lock/qpdf.wasm",
-    noInitialRun: true,
-  });
-  run.FS.writeFile("/in.pdf", input);
-  const code = run.callMain([...args, "/in.pdf", "/out.pdf"]);
-  return code === 0 || code === 3 ? run.FS.readFile("/out.pdf") : null;
-}
-
-function mentions(bytes, word) {
-  const codes = [...word].map((c) => c.charCodeAt(0));
-  for (let i = bytes.indexOf(codes[0]); i >= 0;) {
-    if (codes.every((c, n) => bytes[i + n] === c)) return true;
-    i = bytes.indexOf(codes[0], i + 1);
-  }
-  return false;
-}
 
 async function lock(bytes, password) {
   const locked = await qpdf(bytes, [
@@ -70,38 +26,12 @@ async function lock(bytes, password) {
   return new Blob([locked], { type: "application/pdf" });
 }
 
-function cookie(name) {
-  const found = document.cookie
-    .split("; ")
-    .find((c) => c.startsWith(name + "="));
-  return found ? decodeURIComponent(found.slice(name.length + 1)) : "";
-}
-
-class SignedOut extends Error {}
-
-async function api(path, options = {}) {
-  const answer = await fetch(path, {
-    credentials: "same-origin",
-    ...options,
-    headers: { Accept: "application/json", "X-CSRFToken": cookie("csrftoken") },
-  });
-  if (answer.status === 401 || answer.status === 403) throw new SignedOut();
-  if (!answer.ok) throw new Error("Paperless answered " + answer.status + ".");
-  return answer.json();
-}
-
 async function send(blob, name, title) {
   const body = new FormData();
   body.append("document", blob, name);
   if (title) body.append("title", title);
-  const task = await api("/api/documents/post_document/", {
-    method: "POST",
-    body,
-  });
-  return typeof task === "string" ? task : "";
+  await api("/api/documents/post_document/", { method: "POST", body });
 }
-
-const SIGN_IN = { href: "/accounts/login/?next=/lock/", text: "Sign in" };
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -161,7 +91,7 @@ form.addEventListener("submit", async (event) => {
   } catch (error) {
     const say = row("Not sent");
     if (error instanceof SignedOut) {
-      say("You are signed out of Paperless.", "bad", SIGN_IN);
+      say("You are signed out of Paperless.", "bad", signIn());
     } else say(error.message, "bad");
   } finally {
     busy = false;
@@ -190,12 +120,4 @@ $("show").addEventListener("change", () => {
     ? "text"
     : "password";
 });
-for (const name of ["dragover", "drop"]) {
-  document.addEventListener(name, (event) => {
-    event.preventDefault();
-    if (name === "drop" && !busy && event.dataTransfer.files.length) {
-      files.files = event.dataTransfer.files;
-      picked();
-    }
-  });
-}
+drops(files, () => !busy);
