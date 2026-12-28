@@ -536,7 +536,8 @@ with `kustomize.toolkit.fluxcd.io/prune: disabled`):
     instance), so that it can use the visitor's session. The browser locks the PDF with qpdf
     (AES-256), checks the result, then sends only the locked file. Its CSP allows no other server.
     `unlock.html` does the reverse on a
-    copy, from the device or from the instance (its search and download API), to send it to someone.
+    copy, from the device or from the instance (its search and download API), to send it to someone. Sent files get the tag `Locked` (made on first use, no automatic
+    matching), which `unlock.html` lists.
     `qpdf.js` and `qpdf.wasm.gz` are npm `@neslinesli93/qpdf-wasm` 0.3.1 (Renovate does not see them).
     That build always answers 2 to `--is-encrypted`/`--requires-password`, and `--check` prints the
     password to the console: use neither.
