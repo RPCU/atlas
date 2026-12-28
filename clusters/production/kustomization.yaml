@@ -33,6 +33,7 @@ resources:
   - airtrail
   - twenty
   - vaultwarden
+  - paperless
   - actual
   - glance
   - garage-ui

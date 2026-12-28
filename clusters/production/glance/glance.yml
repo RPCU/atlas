@@ -503,6 +503,10 @@ pages:
                 url: https://twenty.production.rpcu.lan
                 check-url: https://twenty.production.rpcu.lan/healthz
                 icon: mdi:handshake
+              - title: Paperless | Your papers, scanned and searchable
+                url: https://paperless.production.rpcu.lan
+                check-url: https://paperless.production.rpcu.lan/favicon.ico
+                icon: mdi:file-document-multiple
           - type: monitor
             title: Infrastructure
             css-class: rpcu-internal

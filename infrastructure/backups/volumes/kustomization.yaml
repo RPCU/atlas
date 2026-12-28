@@ -14,6 +14,7 @@ resources:
   - airtrail.yaml
   - twenty.yaml
   - vaultwarden.yaml
+  - paperless.yaml
   - sparkyfitness.yaml
   - dawarich.yaml
   - jellyfin.yaml
