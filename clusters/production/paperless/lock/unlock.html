@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Unlock a PDF · Paperless</title>
+    <link rel="icon" type="image/png" href="/lock/favicon.png" />
+    <link rel="stylesheet" href="/lock/lock.css" />
+  </head>
+  <body>
+    <main>
+      <img src="/lock/logo.png" alt="RPCU" />
+      <nav>
+        <a href="/lock/">Lock</a>
+        <a href="/lock/unlock.html" aria-current="page">Unlock</a>
+      </nav>
+      <h1>Unlock a PDF</h1>
+      <p>
+        For sending it to someone. Your browser unlocks a copy here, on this
+        device; the one in Paperless stays locked.
+      </p>
+      <form id="form">
+        <label
+          >Find it in Paperless
+          <input
+            id="search"
+            type="search"
+            placeholder="Title"
+            autocomplete="off"
+          />
+        </label>
+        <ul id="found" class="found"></ul>
+        <label id="drop">
+          <span id="picked">Or choose a file from this device</span>
+          <input id="files" type="file" accept="application/pdf,.pdf" />
+        </label>
+        <label
+          >Password
+          <input id="password" type="password" autocomplete="off" required />
+        </label>
+        <label class="check"
+          ><input id="show" type="checkbox" /> Show the password</label
+        >
+        <div class="buttons">
+          <button id="open" type="submit">Unlock</button>
+        </div>
+      </form>
+      <ul id="results" aria-live="polite"></ul>
+      <p class="links"><a href="/">Open Paperless</a></p>
+      <noscript><p class="warn">This page needs JavaScript.</p></noscript>
+    </main>
+    <script src="/lock/qpdf.js"></script>
+    <script src="/lock/common.js"></script>
+    <script src="/lock/unlock.js"></script>
+  </body>
+</html>

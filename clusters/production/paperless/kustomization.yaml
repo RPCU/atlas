@@ -18,7 +18,10 @@ configMapGenerator:
   - name: paperless-lock
     files:
       - lock/index.html
+      - lock/unlock.html
+      - lock/common.js
       - lock/lock.js
+      - lock/unlock.js
       - lock/lock.css
       - lock/qpdf.js
       - lock/qpdf.wasm.gz

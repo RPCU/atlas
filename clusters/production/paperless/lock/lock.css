@@ -75,6 +75,7 @@ small {
   font-weight: 400;
 }
 input[type="text"],
+input[type="search"],
 input[type="password"] {
   display: block;
   width: 100%;
@@ -165,4 +166,43 @@ a {
 }
 .links {
   margin: 20px 0 0;
+}
+nav {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  margin: 14px 0;
+}
+nav a {
+  padding: 6px 18px;
+  border-radius: 10px;
+  text-decoration: none;
+}
+nav a[aria-current] {
+  background: var(--bg);
+  color: var(--text);
+  font-weight: 600;
+}
+.found {
+  margin: -6px 0 0;
+}
+.found li {
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+}
+.found button {
+  width: 100%;
+  padding: 8px 12px;
+  font-weight: 400;
+  text-align: left;
+}
+.found button[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: var(--bg);
+  font-weight: 600;
+}
+.share {
+  margin: 8px 0 0;
+  padding: 6px 14px;
 }
