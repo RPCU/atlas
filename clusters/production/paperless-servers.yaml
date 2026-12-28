@@ -1,0 +1,42 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: paperless-rgd
+  namespace: flux-system
+spec:
+  interval: 10m0s
+  # The RGD creates Zitadel clients and VolSync backups, and needs kro
+  # (argus Sveltos `kro` add-on).
+  dependsOn:
+    - name: kro
+    - name: crossplane-zitadel
+    - name: volsync
+  sourceRef:
+    kind: GitRepository
+    name: atlas
+    namespace: flux-system
+  path: ./infrastructure/paperless
+  prune: true
+  wait: true
+  timeout: 5m
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: paperless-servers
+  namespace: flux-system
+spec:
+  interval: 10m0s
+  dependsOn:
+    - name: paperless-rgd
+  sourceRef:
+    kind: GitRepository
+    name: atlas
+    namespace: flux-system
+  path: ./clusters/production/paperless-servers
+  # Removing an instance from Git must not delete its namespace and documents:
+  # delete it by hand (`kubectl delete paperlessserver <name>`).
+  prune: false
+  wait: false
+  timeout: 5m

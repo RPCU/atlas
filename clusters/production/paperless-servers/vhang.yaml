@@ -1,0 +1,8 @@
+apiVersion: rpcu.io/v1alpha1
+kind: PaperlessServer
+metadata:
+  name: vhang
+spec:
+  owner: Banh-Canh
+  storage: 10Gi
+  minute: 9 # UTC: export at 00:09, 06:09, 12:09, 18:09; backup 30 minutes later

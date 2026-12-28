@@ -8,6 +8,7 @@ resources:
   - volsync.yaml
   - backups.yaml
   - actual-budget.yaml
+  - paperless-servers.yaml
   - crossplane.yaml
   - crossplane-zitadel.yaml
   - crossplane-resources.yaml
