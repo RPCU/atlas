@@ -260,35 +260,77 @@ await step("Unlock opens the copy with the password", async () => {
   );
 });
 await step("a photo can be locked too", () => lock(photo));
-await step("a dossier: what fits is found, what lacks is said", async () => {
-  const [identity, salary] = await Promise.all([
-    upload("identity.jpg", "image/jpeg", "Carte d'identité ../n°1"),
+const set = (find, value, event = "input") =>
+  run(`(() => {
+    const input = ${FRAME}.querySelector(${JSON.stringify(find)});
+    input.value = ${JSON.stringify(value)};
+    input.dispatchEvent(new Event("${event}"));
+  })()`);
+// Waits for the titles found, in order.
+const finds = (...titles) =>
+  until(
+    `JSON.stringify([...${FRAME}.querySelectorAll('#found button')]
+      .map((x) => x.firstChild.data)) === ${JSON.stringify(JSON.stringify(titles))}`,
+  );
+const press = (find) => run(`${FRAME}.querySelector('${find}').click()`);
+const CARD = "Carte d'identité ../n°1";
+await step("a dossier: search and every filter", async () => {
+  const [card, salary] = await Promise.all([
+    upload("identity.jpg", "image/jpeg", CARD),
     upload("salary.pdf", "application/pdf", "Fiche de paie"),
   ]);
-  await call(`/api/documents/${salary}/`, "PATCH", { created: "2020-01-31" });
+  const add = async (kind, body) =>
+    (await call(`/api/${kind}/`, "POST", body)).id;
+  const [a, b] = [
+    await add("tags", { name: "Work" }),
+    await add("tags", { name: "2020" }),
+  ];
+  const type = await add("document_types", { name: "Payslip" });
+  const sender = await add("correspondents", { name: "Employer" });
+  const path = await add("storage_paths", {
+    name: "Pay",
+    path: "p/{{ title }}",
+  });
+  const field = await add("custom_fields", {
+    name: "Net",
+    data_type: "string",
+  });
+  await call(`/api/documents/${salary}/`, "PATCH", {
+    created: "2020-01-31",
+    tags: [a, b],
+    document_type: type,
+    correspondent: sender,
+    storage_path: path,
+    custom_fields: [{ field, value: "1" }],
+  });
+  await call(`/api/documents/${card}/`, "PATCH", {
+    created: "2021-06-01",
+    tags: [a],
+  });
   await go("/dashboard", "document.querySelector('.rpcu-dossier')");
-  await open(".rpcu-dossier a", "#make:not(:disabled)");
-  deepEqual(
-    await run(
-      `[...${FRAME}.querySelectorAll('#items h2 span')].map((x) => x.textContent)`,
-    ),
-    ["OK", "Missing", "Missing", "1 of 3", "Missing"],
-  );
-  deepEqual(
-    await run(
-      `[...${FRAME}.querySelectorAll('#items input:checked')].map((x) => +x.dataset.id)`,
-    ),
-    [identity, salary],
-  );
-  ok(await run(`/too old/.test(${FRAME}.getElementById('items').textContent)`));
+  await open(".rpcu-dossier a", "#found button");
+  await set("#tag", a, "change");
+  await finds(CARD, "Fiche de paie");
+  await set("#tag", b, "change");
+  await finds("Fiche de paie");
+  await shot("dossier-filters");
+  await press("#clear");
+  await until(`${FRAME}.querySelectorAll('#found button').length > 2`);
+  for (const [id, value] of Object.entries({ type, sender, path, field })) {
+    await set("#" + id, value, "change");
+    await finds("Fiche de paie");
+    await press("#clear");
+    await until(`${FRAME}.querySelectorAll('#found button').length > 2`);
+  }
+  await set("#from", "2020-01-31", "change");
+  await set("#to", "2021-05-31", "change");
+  await finds("Fiche de paie");
+  await press("#clear");
+  // Words that are only in the paper, not in its title.
+  await set("#search", "salary");
+  await finds("Fiche de paie");
 });
 await step("a dossier: whole, unlocked if asked, nothing sent", async () => {
-  const set = (find, value) =>
-    run(`(() => {
-      const input = ${FRAME}.querySelector(${JSON.stringify(find)});
-      input.value = ${JSON.stringify(value)};
-      input.dispatchEvent(new Event("input"));
-    })()`);
   const make = async (kind) => {
     await run(`${FRAME}.getElementById('make').click()`);
     await until(`${FRAME}.querySelector('#results li:first-child.${kind}')`);
@@ -317,8 +359,8 @@ await step("a dossier: whole, unlocked if asked, nothing sent", async () => {
     }
   };
   const NAMES = [
-    "01 - Identity - Carte d'identité .. n°1.jpg",
-    "02 - Payslips - Fiche de paie.pdf",
+    "01 - Carte d'identité .. n°1.jpg",
+    "02 - Fiche de paie.pdf",
     "03 - Blood test.pdf",
   ];
   const before = (await call("/api/documents/?page_size=1")).count;
@@ -327,9 +369,15 @@ await step("a dossier: whole, unlocked if asked, nothing sent", async () => {
     const make = URL.createObjectURL;
     URL.createObjectURL = (file) => ((window.made = file), make(file));
   })()`);
-  // The locked copy made above.
-  await set("#search", "blood");
-  await run(`${FRAME}.querySelector('#found button').click()`);
+  for (const [words, title] of [
+    ["identité", CARD],
+    ["salary", "Fiche de paie"],
+    ["blood", "Blood test"], // the locked copy made above
+  ]) {
+    await set("#search", words);
+    await finds(title);
+    await press("#found button");
+  }
   await shot("dossier");
   ok((await make("ok")).startsWith("3 files."));
   await shot("dossier-made");
