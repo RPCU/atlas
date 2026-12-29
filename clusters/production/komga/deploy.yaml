@@ -28,6 +28,20 @@ spec:
         runAsNonRoot: true
         fsGroup: 1000
         fsGroupChangePolicy: OnRootMismatch
+      # Away from the other two big apps, as in twenty/deploy.yaml. A preference:
+      # never blocks a start.
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                namespaces: ["media", "twenty"]
+                labelSelector:
+                  matchExpressions:
+                    - key: app
+                      operator: In
+                      values: ["jellyfin", "twenty"]
       # RPCU theme: the web UI lives inside the jar, so patched copies of a few
       # files go to an emptyDir placed before it on the classpath (branding/brand.py).
       initContainers:
