@@ -4,50 +4,6 @@ const form = $("form");
 const files = $("files");
 let busy = false;
 
-async function lock(bytes, password) {
-  const locked = await qpdf(bytes, [
-    "--encrypt",
-    "--user-password=" + password,
-    "--owner-password=" + password,
-    "--bits=256",
-    "--",
-  ]);
-  if (!locked) {
-    throw new Error(
-      mentions(bytes, "/Encrypt")
-        ? "This PDF already has a password: add it to Paperless as it is."
-        : "This file can't be read as a PDF.",
-    );
-  }
-  // Never trust it blindly: closed without the password, whole with it.
-  const open = await qpdf(locked, ["--decrypt"]);
-  const whole = await qpdf(locked, ["--password=" + password, "--decrypt"]);
-  if (open || !whole) throw new Error("Locking failed. Nothing was sent.");
-  return new Blob([locked], { type: "application/pdf" });
-}
-
-// matching_algorithm 0: Paperless must never put this tag on a file by itself.
-async function newLockedTag() {
-  const answer = await api("/api/tags/", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      name: "Locked",
-      color: "#2a4a86",
-      matching_algorithm: 0,
-    }),
-  });
-  return (await answer.json()).id;
-}
-
-async function send(blob, name, title, tag) {
-  const body = new FormData();
-  body.append("document", blob, name);
-  if (title) body.append("title", title);
-  body.append("tags", tag);
-  await api("/api/documents/post_document/", { method: "POST", body });
-}
-
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (busy) return;
@@ -67,7 +23,7 @@ form.addEventListener("submit", async (event) => {
   let failed = false;
   try {
     // Before the work, not after.
-    const tag = sending ? ((await lockedTag()) ?? (await newLockedTag())) : 0;
+    const tag = sending ? await useLockedTag() : 0;
     for (const file of chosen) {
       const say = row(file.name);
       try {
@@ -82,7 +38,7 @@ form.addEventListener("submit", async (event) => {
           const title =
             (chosen.length === 1 && $("title").value.trim()) ||
             file.name.replace(/\.pdf$/i, "");
-          await send(blob, file.name, title, tag);
+          await send(blob, file.name, title, [tag]);
           say("Locked and sent. It shows up in Paperless in a moment.", "ok");
         } else {
           const link = {

@@ -1,0 +1,84 @@
+# For check.sh only: signs everybody in, keeps nothing.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: test
+  namespace: paperless-test
+spec:
+  enableServiceLinks: false
+  automountServiceAccountToken: false
+  securityContext:
+    runAsUser: 1000
+    runAsGroup: 1000
+    runAsNonRoot: true
+    fsGroup: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: paperless
+      image: set-by-check.sh
+      env:
+        - name: PAPERLESS_URL
+          value: http://localhost:18080
+        - name: PAPERLESS_SECRET_KEY
+          value: only-for-this-test
+        - name: PAPERLESS_REDIS
+          value: redis://localhost:6379
+        - name: PAPERLESS_TASK_WORKERS
+          value: "1"
+        - name: PAPERLESS_THREADS_PER_WORKER
+          value: "1"
+        - name: PAPERLESS_WEBSERVER_WORKERS
+          value: "1"
+        - name: PAPERLESS_APPS
+          value: allauth.socialaccount.providers.openid_connect,rpcu_owner.apps.Owner
+        - name: PAPERLESS_APP_TITLE
+          value: RPCU
+        - name: PAPERLESS_APP_LOGO
+          value: /lock/logo.png
+        - name: RPCU_OWNER
+          value: tester
+        - name: PAPERLESS_AUTO_LOGIN_USERNAME
+          value: tester
+      readinessProbe:
+        tcpSocket:
+          port: 8000
+        periodSeconds: 3
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+      resources:
+        requests:
+          cpu: 50m
+          memory: 512Mi
+        limits:
+          cpu: 1500m
+          memory: 2Gi
+      volumeMounts:
+        - name: work
+          mountPath: /usr/src/paperless/data
+          subPath: data
+        - name: work
+          mountPath: /usr/src/paperless/media
+          subPath: media
+        - name: owner
+          mountPath: /usr/src/paperless/src/rpcu_owner
+          readOnly: true
+    - name: redis
+      image: redis:8.12.2-alpine
+      args: ["redis-server", "--save", "", "--bind", "127.0.0.1"]
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+      volumeMounts:
+        - name: work
+          mountPath: /data
+          subPath: redis
+  volumes:
+    - name: work
+      emptyDir: {}
+    - name: owner
+      configMap:
+        name: owner

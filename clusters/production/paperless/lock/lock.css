@@ -162,7 +162,7 @@ li.bad span {
   color: var(--bad);
 }
 a {
-  color: var(--primary);
+  color: var(--link, var(--primary));
 }
 .links {
   margin: 20px 0 0;
@@ -211,4 +211,44 @@ nav a[aria-current] {
 }
 [hidden] {
   display: none !important;
+}
+.which {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.finish {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+.finish p {
+  margin: 0;
+}
+.inside body {
+  display: block;
+  min-height: 0;
+  padding: 16px;
+  background: var(--card);
+}
+.inside main {
+  max-width: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  text-align: left;
+}
+.inside main > img,
+.inside nav,
+.inside h1,
+.inside .links,
+.inside.given .pick {
+  display: none;
+}
+.inside :is(input, button, li, .which) {
+  border-radius: 6px;
 }

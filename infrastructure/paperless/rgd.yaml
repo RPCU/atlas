@@ -187,6 +187,7 @@ spec:
             import os
 
             from django.apps import AppConfig, apps
+            from django.conf import settings
             from django.db.models.signals import post_migrate
 
             OWNER = os.environ["RPCU_OWNER"]
@@ -237,6 +238,32 @@ spec:
                     # Not sender=self: Django skips apps without models.
                     post_migrate.connect(create_owner, sender=apps.get_app_config("auth"))
                     pre_social_login.connect(only_owner)
+                    settings.MIDDLEWARE = [*settings.MIDDLEWARE, "rpcu_owner.web.Buttons"]
+
+          # The RPCU look and the lock buttons in Paperless's own page, from
+          # clusters/production/paperless/lock/{theme.css,buttons.js}.
+          web.py: |
+            from django.utils.deprecation import MiddlewareMixin
+
+            HEAD = (
+                b'<link rel="stylesheet" href="/lock/theme.css">'
+                b'<script src="/lock/buttons.js" defer></script></head>'
+            )
+
+
+            def add_ours(response):
+                response.content = response.content.replace(b"</head>", HEAD, 1).replace(
+                    b'type="image/x-icon" href="favicon.ico"',
+                    b'type="image/png" href="/lock/favicon.png"',
+                    1,
+                )
+
+
+            class Buttons(MiddlewareMixin):
+                def process_template_response(self, request, response):
+                    if response.template_name == ["index.html"]:
+                        response.add_post_render_callback(add_ours)
+                    return response
 
     - id: password
       template:
@@ -367,6 +394,11 @@ spec:
                           key: secretKey
                     - name: PAPERLESS_REDIS
                       value: "redis://localhost:6379"
+                    - name: PAPERLESS_APP_TITLE
+                      value: RPCU
+                    # Only ever used as an address: the portal answers it.
+                    - name: PAPERLESS_APP_LOGO
+                      value: /lock/logo.png
                     - name: PAPERLESS_TIME_ZONE
                       value: Europe/Paris
                     - name: PAPERLESS_PROXY_SSL_HEADER

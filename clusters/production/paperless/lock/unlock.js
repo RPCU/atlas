@@ -93,12 +93,21 @@ async function find(page = 1) {
       if (mine !== asked) return;
     }
     lines = answer.results.map((d) => line(choice(d)));
+    if (given && !chosen && !files.files.length && !words && page === 1) {
+      const d = await (await api("/api/documents/" + given + "/")).json();
+      if (mine !== asked) return;
+      lines = lines.filter((li) => li.firstChild.dataset.id !== given);
+      if (inside) lines = [];
+      lines.unshift(line(choice(d)));
+      chosen = { id: d.id, title: d.title };
+      $("password").focus();
+    }
     if (!lines.length && page === 1) {
       const what = every ? "document" : "locked file";
       lines = [line(words ? `No ${what} with that title.` : `No ${what} yet.`)];
     }
     next = page + 1;
-    $("more").hidden = !answer.next;
+    $("more").hidden = !answer.next || (inside && !!given);
   } catch (error) {
     if (mine !== asked) return;
     if (error instanceof SignedOut) {
