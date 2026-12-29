@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks the lock buttons and the RPCU look against a real Paperless. Run it before
+# Checks the lock buttons, the dossier page and the RPCU look against a real Paperless. Run it before
 # merging a Paperless update, from its branch: it takes the image, the Django app
 # and the pages from this checkout. About two minutes.
 #
@@ -10,7 +10,7 @@
 set -euo pipefail
 
 if [ -z "${IN_NIX:-}" ]; then
-  exec env IN_NIX=1 nix shell nixpkgs#{chromium,caddy,nodejs,yq-go,imagemagick,kubectl} -c "$0" "$@"
+  exec env IN_NIX=1 nix shell nixpkgs#{chromium,caddy,nodejs,yq-go,imagemagick,kubectl,qpdf,unzip,curl} -c "$0" "$@"
 fi
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -58,6 +58,8 @@ paper() {
 }
 paper 'Medical report 4471' "$OUT/report.pdf"
 paper 'Photo of a contract' "$OUT/photo.jpg"
+paper 'Identity card' "$OUT/identity.jpg"
+paper 'Salary 2020' "$OUT/salary.pdf"
 
 echo "Waiting for Paperless to start"
 k wait --for=condition=Ready pod/test --timeout=180s
@@ -69,6 +71,12 @@ pids+=($!)
 chromium --headless --no-sandbox --disable-gpu --remote-debugging-port=18792 \
   --user-data-dir="$OUT/browser" about:blank >/dev/null 2>&1 &
 pids+=($!)
+
+# The tunnel to the pod takes a moment: a page opened too early stays an error.
+for _ in {1..60}; do
+  curl -sf -o /dev/null http://localhost:18080/dashboard && break
+  sleep 0.5
+done
 
 status=0
 node "$here/check.mjs" || status=$?

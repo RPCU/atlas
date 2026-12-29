@@ -13,10 +13,6 @@ const write = (path, method, body) =>
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-const original = async (id) => {
-  const path = "/api/documents/" + id + "/download/?original=true";
-  return new Uint8Array(await (await api(path)).arrayBuffer());
-};
 
 function stop(text, link) {
   $("which").textContent = text;

@@ -2,7 +2,6 @@
 // the Paperless this page is served by. Nothing is sent anywhere.
 const form = $("form");
 const files = $("files");
-const shares = !!navigator.canShare;
 let busy = false;
 let chosen = null; // { id, title } of a document in Paperless
 let asked = 0;
@@ -152,22 +151,7 @@ form.addEventListener("submit", async (event) => {
       name.replace(/(-locked)?(\.pdf)?$/i, "") + ".pdf",
       { type: "application/pdf" },
     );
-    const link = {
-      href: URL.createObjectURL(file),
-      text: "Download",
-      download: file.name,
-    };
-    const item = say("Unlocked.", "ok", link);
-    if (shares && navigator.canShare({ files: [file] })) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "quiet share";
-      button.textContent = "Share…";
-      button.addEventListener("click", () =>
-        navigator.share({ files: [file] }).catch(() => {}),
-      );
-      item.append(button);
-    }
+    offer(say, "Unlocked.", file);
     $("password").value = "";
   } catch (error) {
     if (error instanceof SignedOut) {

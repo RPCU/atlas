@@ -1,6 +1,7 @@
 // Started by check.sh. Drives a browser through the lock buttons of Paperless.
 import { deepEqual, equal, ok } from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 
 const SITE = "http://localhost:18080";
 const PASSWORD = "correct horse é日";
@@ -9,7 +10,7 @@ const sleep = (ms) => new Promise((next) => setTimeout(next, ms));
 setTimeout(() => {
   console.log("FAILED: too slow");
   process.exit(1);
-}, 100_000).unref();
+}, 150_000).unref();
 
 // The browser, over its debugging protocol.
 let address;
@@ -259,6 +260,101 @@ await step("Unlock opens the copy with the password", async () => {
   );
 });
 await step("a photo can be locked too", () => lock(photo));
+await step("a dossier: what fits is found, what lacks is said", async () => {
+  const [identity, salary] = await Promise.all([
+    upload("identity.jpg", "image/jpeg", "Carte d'identité ../n°1"),
+    upload("salary.pdf", "application/pdf", "Fiche de paie"),
+  ]);
+  await call(`/api/documents/${salary}/`, "PATCH", { created: "2020-01-31" });
+  await go("/dashboard", "document.querySelector('.rpcu-dossier')");
+  await open(".rpcu-dossier a", "#make:not(:disabled)");
+  deepEqual(
+    await run(
+      `[...${FRAME}.querySelectorAll('#items h2 span')].map((x) => x.textContent)`,
+    ),
+    ["OK", "Missing", "Missing", "1 of 3", "Missing"],
+  );
+  deepEqual(
+    await run(
+      `[...${FRAME}.querySelectorAll('#items input:checked')].map((x) => +x.dataset.id)`,
+    ),
+    [identity, salary],
+  );
+  ok(await run(`/too old/.test(${FRAME}.getElementById('items').textContent)`));
+});
+await step("a dossier: whole, unlocked if asked, nothing sent", async () => {
+  const set = (find, value) =>
+    run(`(() => {
+      const input = ${FRAME}.querySelector(${JSON.stringify(find)});
+      input.value = ${JSON.stringify(value)};
+      input.dispatchEvent(new Event("input"));
+    })()`);
+  const make = async (kind) => {
+    await run(`${FRAME}.getElementById('make').click()`);
+    await until(`${FRAME}.querySelector('#results li:first-child.${kind}')`);
+    return run(
+      `${FRAME}.querySelector('#results li:first-child span').textContent`,
+    );
+  };
+  // What the page made last, and the files in it, read with another tool.
+  const files = async (name) => {
+    const bytes = await run(`made.arrayBuffer().then((b) =>
+      btoa(Array.from(new Uint8Array(b), (c) => String.fromCharCode(c)).join("")))`);
+    const zip = `${OUT}/${name}.zip`;
+    writeFileSync(zip, Buffer.from(bytes, "base64"));
+    execFileSync("unzip", ["-tq", zip]);
+    execFileSync("unzip", ["-q", zip, "-d", `${OUT}/${name}`], {
+      env: { ...process.env, LC_ALL: "C.UTF-8" },
+    });
+    return readdirSync(`${OUT}/${name}`).sort();
+  };
+  const opens = (path) => {
+    try {
+      execFileSync("qpdf", ["--check", path], { stdio: "pipe" });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const NAMES = [
+    "01 - Identity - Carte d'identité .. n°1.jpg",
+    "02 - Payslips - Fiche de paie.pdf",
+    "03 - Blood test.pdf",
+  ];
+  const before = (await call("/api/documents/?page_size=1")).count;
+  await run(`(() => {
+    const { URL } = ${FRAME}.defaultView;
+    const make = URL.createObjectURL;
+    URL.createObjectURL = (file) => ((window.made = file), make(file));
+  })()`);
+  // The locked copy made above.
+  await set("#search", "blood");
+  await run(`${FRAME}.querySelector('#found button').click()`);
+  await shot("dossier");
+  ok((await make("ok")).startsWith("3 files."));
+  await shot("dossier-made");
+  deepEqual(await files("closed"), NAMES);
+  for (const [i, file] of [
+    [0, "identity.jpg"],
+    [1, "salary.pdf"],
+  ])
+    ok(
+      readFileSync(`${OUT}/closed/${NAMES[i]}`).equals(
+        readFileSync(`${OUT}/${file}`),
+      ),
+      file + " changed",
+    );
+  ok(!opens(`${OUT}/closed/${NAMES[2]}`));
+
+  const secret = "[aria-label^='Password of']";
+  await set(secret, "not this one");
+  equal(await make("bad"), "Wrong password for “Blood test”.");
+  await set(secret, PASSWORD);
+  await make("ok");
+  deepEqual(await files("open"), NAMES);
+  ok(opens(`${OUT}/open/${NAMES[2]}`));
+  equal((await call("/api/documents/?page_size=1")).count, before);
+});
 await step("dark mode", async () => {
   await scheme("dark");
   await go("/documents/" + copy, "document.querySelector('.rpcu-doc')");
