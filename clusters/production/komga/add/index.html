@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Add books - RPCU Komga</title>
+    <link rel="icon" href="/favicon-32x32.png" />
+    <link rel="stylesheet" href="/add/add.css" />
+    <script type="module" src="/add/add.js"></script>
+  </head>
+  <body>
+    <header>
+      <a href="/"
+        ><img src="/img/rpcu.png" alt="" width="32" height="32" /> Komga</a
+      >
+    </header>
+    <main>
+      <h1>Add books</h1>
+      <p id="note" role="status">Checking who you are…</p>
+      <form id="form" hidden>
+        <label id="drop" class="drop">
+          <input
+            id="files"
+            type="file"
+            multiple
+            accept=".epub,.pdf,.cbz,.zip,.cbr,.rar"
+          />
+          <strong>Drop your books here</strong>
+          <span>or <u>choose files</u></span>
+          <small>EPUB, PDF, CBZ or CBR, up to 2 GB each</small>
+        </label>
+        <label class="folder" for="folder"
+          >Author or series <small>(optional)</small></label
+        >
+        <input
+          id="folder"
+          list="folders"
+          maxlength="100"
+          autocomplete="off"
+          aria-describedby="hint"
+        />
+        <datalist id="folders"></datalist>
+        <p id="hint">
+          Books with the same author or series are shown together. If empty, an
+          EPUB goes under its author and other files under “Singles”.
+        </p>
+      </form>
+      <ul id="list" aria-live="polite"></ul>
+    </main>
+  </body>
+</html>

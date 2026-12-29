@@ -1,0 +1,100 @@
+# komga.rpcu.io/add/: drop books into the Books library (add/server.py). Uses the
+# visitor's Komga login; only the accounts in ADD_USERS may add.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: komga-add
+  labels:
+    app: komga-add
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: komga-add
+  template:
+    metadata:
+      labels:
+        app: komga-add
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: add
+          image: python:3.15-alpine
+          command: ["python3", "-I", "/app/server.py"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            # Komga user ids, comma separated (Komga API: /api/v2/users).
+            - name: ADD_USERS
+              value: 0SMCEC3Z937N3
+            # Starting a scan needs a Komga admin.
+            - name: KOMGA_EMAIL
+              valueFrom:
+                secretKeyRef:
+                  name: komga-admin
+                  key: email
+            - name: KOMGA_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: komga-admin
+                  key: password
+          readinessProbe: &probe
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            <<: *probe
+            periodSeconds: 30
+            failureThreshold: 5
+          resources:
+            requests:
+              cpu: 5m
+              memory: 32Mi
+            limits:
+              memory: 192Mi
+          volumeMounts:
+            - name: app
+              mountPath: /app
+              readOnly: true
+            - name: media
+              mountPath: /books
+              subPath: books
+      volumes:
+        - name: app
+          configMap:
+            name: komga-add
+        - name: media
+          persistentVolumeClaim:
+            claimName: media
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: komga-add
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+  selector:
+    app: komga-add
