@@ -2,8 +2,8 @@
 
 Standard library only. Who you are comes from Komga: the page's cookie is sent to
 Komga's own "who am I", and anyone signed in may upload. Files are checked,
-never replace one that exists, and appear in the library only when whole. The
-accounts in EDITORS may also change the details of books that are there.
+never replace one that exists, and appear in the library only when whole. Komga's
+admins and the accounts in EDITORS may also change the details of books there.
 """
 import base64, http.server, json, os, pathlib, queue, re, sys, threading, time, unicodedata
 import urllib.error, urllib.parse, urllib.request, uuid, zipfile
@@ -186,8 +186,13 @@ def filler():
         except Exception as e:
             print("details failed:", path, type(e).__name__, e, flush=True)
             looked[path] = {"found": "", "failed": True}
+        wanted.set()  # after an update too
         while len(looked) > 500:
             looked.pop(next(iter(looked)))
+
+
+def may_edit(me):
+    return "ADMIN" in me["roles"] or me["id"] in EDITORS
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -217,17 +222,20 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def user(self):
+    def me(self):
         """Asked again for every request: signing out of Komga counts at once."""
         cookie = self.headers.get("Cookie")
         if not cookie:
             raise Refused(401, "Sign in to Komga first.")
         try:
-            return komga("v2/users/me", {"Cookie": cookie})["id"]
+            return komga("v2/users/me", {"Cookie": cookie})
         except urllib.error.HTTPError as e:
             if e.code in (401, 403):
                 raise Refused(401, "Sign in to Komga first.")
             raise
+
+    def user(self):
+        return self.me()["id"]
 
     def answer(self, work):
         try:
@@ -251,7 +259,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_header("Content-Length", "0")
             return self.end_headers()
         if url.path == "/add/api/me":
-            return self.answer(lambda: {"edit": self.user() in EDITORS, "folders": folders()})
+            return self.answer(lambda: {"edit": may_edit(self.me()), "folders": folders()})
         if url.path == "/add/api/books":
             return self.answer(self.books)
         if url.path == "/add/api/details":
@@ -270,9 +278,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return {"id": b["id"], "ready": b["media"]["status"] == "READY", "title": b["metadata"]["title"], "details": looked.get(path)}
 
     def editor(self):
-        if (who := self.user()) not in EDITORS:
+        me = self.me()
+        if not may_edit(me):
             raise Refused(403, "Your account can't change books.")
-        return who
+        return me["id"]
 
     def books(self):
         """The books whose details can be looked up."""
