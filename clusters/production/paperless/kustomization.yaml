@@ -27,7 +27,6 @@ configMapGenerator:
       - lock/lock.js
       - lock/unlock.js
       - lock/replace.js
-      - lock/templates.js
       - lock/dossier.js
       - lock/lock.css
       - lock/qpdf.js

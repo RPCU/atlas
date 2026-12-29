@@ -77,6 +77,7 @@ small {
 input[type="text"],
 input[type="search"],
 input[type="password"],
+input[type="date"],
 select {
   display: block;
   width: 100%;
@@ -211,35 +212,57 @@ nav a[aria-current] {
 .found small {
   margin: 0;
 }
-.items {
+.filters {
   display: grid;
-  gap: 14px;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
 }
-.items h2 {
+.filters label {
+  min-width: 0;
+  font-size: 0.85rem;
+}
+.chips:empty {
+  display: none;
+}
+.chips,
+.listhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.listhead span {
+  margin-right: auto;
+  color: var(--dim);
+}
+:is(.chips, .listhead, .chosen) button {
+  padding: 4px 12px;
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+h2 {
   display: flex;
   justify-content: space-between;
   margin: 0;
   font-size: 0.95rem;
 }
-.items h2 span {
+h2 span {
   color: var(--dim);
   font-weight: 400;
 }
-.items h2 .bad {
-  color: var(--bad);
-}
-.items .found {
+.chosen {
   margin: 0;
 }
-.items .found li {
+.chosen li {
   display: grid;
-  grid-template-columns: 1fr auto;
-  column-gap: 12px;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 4px 12px;
 }
-.items .found label {
-  grid-column: 1 / -1;
+.chosen b {
+  font-weight: 400;
 }
-.items .found input:not([type="checkbox"]) {
+.chosen input {
   grid-column: 1 / -1;
 }
 [hidden] {

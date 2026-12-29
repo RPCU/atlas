@@ -1,82 +1,23 @@
 // Puts documents of Paperless in one zip. All in the browser: it only reads from
 // Paperless, and sends nothing.
 const form = $("form");
-let docs = []; // everything in Paperless, newest first
-let groups = []; // { item, docs }: an item of the template and what fits it
 let busy = false;
-const ticked = new Set(); // ids
-const locked = new Set(); // ids with the tag Locked
+let asked = 0;
+let next = 2;
+let listed = []; // the documents found, as shown
+const chosen = new Map(); // id -> document, in the order they were added
 const passwords = new Map(); // id -> its input
+const names = {}; // kind -> Map(id -> name)
+const tags = new Set(); // ids to filter by
 
-// ---- Finding the documents
-
-const plain = (text) =>
-  " " +
-  text
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, " ") +
-  " ";
-
-const fits = (doc, item) =>
-  item.words.some((word) => doc.words.includes(" " + word)) &&
-  !item.not?.some((word) => doc.words.includes(" " + word));
-
-function tooOld(doc, item) {
-  if (!item.months) return false;
-  const limit = new Date();
-  limit.setMonth(limit.getMonth() - item.months);
-  return new Date(doc.created) < limit;
-}
-
-async function everything(path) {
-  const all = [];
-  for (let page = 1, more = true; more; page++) {
-    const answer = await (
-      await api(`${path}${path.includes("?") ? "&" : "?"}page=${page}`)
-    ).json();
-    all.push(...answer.results);
-    more = !!answer.next;
-  }
-  return all;
-}
-
-async function load() {
-  const names = async (kind) =>
-    new Map(
-      (await everything(`/api/${kind}/?page_size=1000`)).map((x) => [
-        x.id,
-        x.name,
-      ]),
-    );
-  const [found, tags, types, people] = await Promise.all([
-    everything(
-      "/api/documents/?page_size=1000&ordering=-created,-id&fields=" +
-        "id,title,created,correspondent,document_type,tags,original_file_name",
-    ),
-    names("tags"),
-    names("document_types"),
-    names("correspondents"),
-  ]);
-  docs = found.map((d) => {
-    const labels = d.tags.map((id) => tags.get(id) ?? "");
-    if (labels.some((label) => label.toLowerCase() === "locked"))
-      locked.add(d.id);
-    const sender = people.get(d.correspondent) ?? "";
-    return {
-      ...d,
-      about: [d.created.slice(0, 10), sender].filter(Boolean).join(" · "),
-      words: plain(
-        [d.title, types.get(d.document_type) ?? "", sender, ...labels].join(
-          " | ",
-        ),
-      ),
-    };
-  });
-}
-
-// ---- The page
+// Each list of the page, where its names come from, and the filter of Paperless's
+// API it sets. Tags apart: there can be several.
+const LISTS = {
+  type: ["document_types", "document_type__id"],
+  sender: ["correspondents", "correspondent__id"],
+  path: ["storage_paths", "storage_path__id"],
+  field: ["custom_fields", "custom_fields__id__all"],
+};
 
 function element(name, text, kind) {
   const it = document.createElement(name);
@@ -85,28 +26,120 @@ function element(name, text, kind) {
   return it;
 }
 
-function choice(doc, item) {
-  const li = element("li");
-  const label = element("label", "", "check");
-  const box = element("input");
-  const look = element("a", "Open");
-  box.type = "checkbox";
-  box.dataset.id = doc.id;
-  box.checked = ticked.has(doc.id);
-  look.href = "/documents/" + doc.id;
-  look.target = "_blank";
-  label.append(box, " ", doc.title);
-  li.append(
-    label,
-    element("small", doc.about + (tooOld(doc, item) ? " · too old" : "")),
-    look,
+function button(text, kind, work) {
+  const it = element("button", text, kind);
+  it.type = "button";
+  it.addEventListener("click", work);
+  return it;
+}
+
+const about = (doc) =>
+  [
+    doc.created.slice(0, 10),
+    names.correspondents.get(doc.correspondent),
+    names.document_types.get(doc.document_type),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+const isLocked = (doc) =>
+  doc.tags.some((id) => names.tags.get(id)?.toLowerCase() === "locked");
+
+// ---- Finding documents
+
+async function load() {
+  const kinds = ["tags", ...Object.values(LISTS).map(([kind]) => kind)];
+  await Promise.all(
+    kinds.map(async (kind) => {
+      const answer = await api(`/api/${kind}/?page_size=100000`);
+      const { results } = await answer.json();
+      names[kind] = new Map(results.map((x) => [x.id, x.name]));
+    }),
   );
-  box.addEventListener("change", () => {
-    if (box.checked) ticked.add(doc.id);
-    else ticked.delete(doc.id);
+  for (const [id, kind] of [
+    ["tag", "tags"],
+    ...Object.entries(LISTS).map(([id, [kind]]) => [id, kind]),
+  ]) {
+    const all = [...names[kind]].sort((a, b) => a[1].localeCompare(b[1]));
+    $(id).append(...all.map(([value, name]) => new Option(name, value)));
+    $(id).parentElement.hidden = !all.length;
+  }
+}
+
+function filters() {
+  const query = new URLSearchParams();
+  const set = (name, value) => value && query.set(name, value);
+  set("text", $("search").value.trim());
+  set("tags__id__all", [...tags].join(","));
+  for (const [id, [, filter]] of Object.entries(LISTS))
+    set(filter, $(id).value);
+  set("created__date__gte", $("from").value);
+  set("created__date__lte", $("to").value);
+  return query;
+}
+
+// `page` > 1 adds to the list.
+async function find(page = 1) {
+  const mine = ++asked;
+  const query = filters();
+  $("clear").hidden = !query.size;
+  query.set("page", page);
+  query.set("page_size", "10");
+  query.set("ordering", "-created");
+  query.set(
+    "fields",
+    "id,title,created,correspondent,document_type,tags,original_file_name",
+  );
+  $("more").hidden = true;
+  try {
+    const answer = await (await api("/api/documents/?" + query)).json();
+    if (mine !== asked) return;
+    listed = page === 1 ? answer.results : [...listed, ...answer.results];
+    next = page + 1;
+    $("more").hidden = !answer.next;
+    $("count").textContent = count(answer.count, "document");
+  } catch (error) {
+    if (mine === asked) failed("Your documents", error);
+    return;
+  }
+  show();
+}
+
+function failed(what, error) {
+  const say = row(what);
+  if (error instanceof SignedOut) {
+    say("You are signed out of Paperless.", "bad", signIn());
+  } else say(error.message, "bad");
+}
+
+// ---- The page
+
+function found(doc) {
+  const li = element("li");
+  const it = button(doc.title, "quiet", () => {
+    if (chosen.has(doc.id)) chosen.delete(doc.id);
+    else chosen.set(doc.id, doc);
     show();
   });
-  if (box.checked && locked.has(doc.id)) {
+  it.dataset.id = doc.id;
+  it.setAttribute("aria-pressed", String(chosen.has(doc.id)));
+  it.append(element("small", about(doc)));
+  li.append(it);
+  return li;
+}
+
+function picked(doc) {
+  const li = element("li");
+  const look = element("a", "Open");
+  look.href = "/documents/" + doc.id;
+  look.target = "_blank";
+  const remove = button("Remove", "quiet", () => {
+    chosen.delete(doc.id);
+    show();
+  });
+  remove.setAttribute("aria-label", "Remove " + doc.title);
+  li.append(element("b", doc.title), look, remove);
+  if (isLocked(doc)) {
     const input = passwords.get(doc.id) ?? element("input");
     input.type = $("show").checked ? "text" : "password";
     input.autocomplete = "off";
@@ -118,90 +151,25 @@ function choice(doc, item) {
   return li;
 }
 
-function state(item, chosen) {
-  if (chosen.length < item.count) {
-    return chosen.length ? `${chosen.length} of ${item.count}` : "Missing";
-  }
-  return chosen.some((doc) => tooOld(doc, item)) ? "Too old" : "OK";
-}
-
 function show() {
-  $("items").replaceChildren(
-    ...groups
-      .filter(({ item, docs }) => item.count || docs.length)
-      .map(({ item, docs }) => {
-        const box = element("section");
-        const head = element("h2", item.name);
-        const list = element("ul", "", "found");
-        if (item.count) {
-          const now = state(
-            item,
-            docs.filter((d) => ticked.has(d.id)),
-          );
-          head.append(element("span", now, now === "OK" ? "ok" : "bad"));
-        }
-        // The needed ones and a few others; ticked ones always.
-        list.append(
-          ...docs
-            .filter((d, i) => i < (item.count ?? 0) + 3 || ticked.has(d.id))
-            .map((d) => choice(d, item)),
-        );
-        box.append(head);
-        if (item.hint) box.append(element("small", item.hint));
-        box.append(list);
-        return box;
-      }),
-  );
-  $("make").disabled = busy || !ticked.size;
-}
-
-function start() {
-  const { items } = TEMPLATES[$("kind").value];
-  const taken = new Set();
-  ticked.clear();
-  groups = items.map((item) => {
-    const mine = docs.filter((d) => !taken.has(d.id) && fits(d, item));
-    for (const d of mine) taken.add(d.id);
-    for (const d of mine.slice(0, item.count)) ticked.add(d.id);
-    return { item, docs: mine };
-  });
-  groups.push({ item: { name: "Other documents" }, docs: [] });
-  $("search").value = "";
-  find();
-  show();
-}
-
-function find() {
-  const words = plain($("search").value).trim().split(" ").filter(Boolean);
-  const used = new Set(groups.at(-1).docs);
-  const found = words.length
-    ? docs.filter(
-        (d) =>
-          !used.has(d) &&
-          !ticked.has(d.id) &&
-          words.every((w) => d.words.includes(w)),
-      )
-    : [];
-  $("found").replaceChildren(
-    ...found.slice(0, 8).map((doc) => {
-      const li = element("li");
-      const button = element("button", doc.title, "quiet");
-      button.type = "button";
-      button.append(element("small", doc.about));
-      button.addEventListener("click", () => {
-        ticked.add(doc.id);
-        if (!groups.some((group) => group.docs.includes(doc)))
-          groups.at(-1).docs.push(doc);
-        $("search").value = "";
+  const docs = [...chosen.values()];
+  $("found").replaceChildren(...listed.map(found));
+  $("all").hidden = !listed.some((doc) => !chosen.has(doc.id));
+  $("chosen").replaceChildren(...docs.map(picked));
+  $("chosencount").textContent = count(docs.length, "document");
+  $("picked").hidden = !docs.length;
+  $("show").parentElement.hidden = !docs.some(isLocked);
+  $("tags").replaceChildren(
+    ...[...tags].map((id) => {
+      const it = button(names.tags.get(id) + " ×", "quiet", () => {
+        tags.delete(id);
         find();
-        show();
       });
-      li.append(button);
-      return li;
+      it.setAttribute("aria-label", "Without the tag " + names.tags.get(id));
+      return it;
     }),
   );
-  if (words.length && !found.length)
-    $("found").append(element("li", "No other document like that."));
+  $("make").disabled = busy || !docs.length;
 }
 
 // ---- The zip
@@ -279,7 +247,7 @@ const safe = (text) =>
 async function ready(doc) {
   const bytes = await original(doc.id);
   const password = passwords.get(doc.id)?.value;
-  if (!password || !locked.has(doc.id)) return bytes;
+  if (!password || !isLocked(doc)) return bytes;
   const open = await qpdf(bytes, ["--password=" + password, "--decrypt"]);
   if (!open) throw new Error(`Wrong password for “${doc.title}”.`);
   return open;
@@ -290,38 +258,27 @@ const count = (n, what) => `${n} ${what}${n === 1 ? "" : "s"}`;
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (busy) return;
-  const chosen = groups.flatMap(({ item, docs }) =>
-    docs.filter((d) => ticked.has(d.id)).map((doc) => ({ item, doc })),
-  );
-  if (!chosen.length) return;
-  const kind = TEMPLATES[$("kind").value];
+  const docs = [...chosen.values()];
+  if (!docs.length) return;
   busy = true;
   show();
   const say = row("Dossier");
   try {
     const files = [];
-    for (const { item, doc } of chosen) {
+    for (const doc of docs) {
       const n = files.length + 1;
-      say(`Reading ${n} of ${chosen.length}…`);
+      say(`Reading ${n} of ${docs.length}…`);
       const type = /\.\w+$/.exec(doc.original_file_name ?? "")?.[0] ?? ".pdf";
       const title = doc.title.replace(/\.\w{3,4}$/, "");
       // Numbered: in the order of the page, and never twice the same.
-      const name = [
-        String(n).padStart(2, "0"),
-        ...(item.count ? [item.name] : []),
-        title,
-      ].join(" - ");
-      files.push({ name: safe(name) + type, bytes: await ready(doc) });
+      const name = safe(String(n).padStart(2, "0") + " - " + title) + type;
+      files.push({ name, bytes: await ready(doc) });
     }
     const day = new Date().toLocaleDateString("sv"); // 2026-12-29
     offer(
       say,
       `${count(files.length, "file")}. Look through them before you send it.`,
-      new File(
-        zip(files),
-        `Dossier${kind.items.length ? " - " + safe(kind.name) : ""} - ${day}.zip`,
-        { type: "application/zip" },
-      ),
+      new File(zip(files), `Dossier - ${day}.zip`, { type: "application/zip" }),
     );
     for (const input of passwords.values()) input.value = "";
   } catch (error) {
@@ -338,16 +295,34 @@ $("show").addEventListener("change", () => {
   for (const input of passwords.values())
     input.type = $("show").checked ? "text" : "password";
 });
-$("search").addEventListener("input", find);
+let typing;
+$("search").addEventListener("input", () => {
+  clearTimeout(typing);
+  typing = setTimeout(() => find(), 250);
+});
 $("search").addEventListener("keydown", (event) => {
   if (event.key === "Enter") event.preventDefault();
 });
-$("kind").append(...TEMPLATES.map(({ name }, i) => new Option(name, i)));
-$("kind").addEventListener("change", start);
-
-load().then(start, (error) => {
-  const say = row("Your documents");
-  if (error instanceof SignedOut) {
-    say("You are signed out of Paperless.", "bad", signIn());
-  } else say(error.message, "bad");
+for (const id of [...Object.keys(LISTS), "from", "to"])
+  $(id).addEventListener("change", () => find());
+$("tag").addEventListener("change", () => {
+  tags.add(Number($("tag").value));
+  $("tag").value = "";
+  find();
 });
+$("clear").addEventListener("click", () => {
+  for (const id of [...Object.keys(LISTS), "search", "from", "to"])
+    $(id).value = "";
+  tags.clear();
+  find();
+});
+$("more").addEventListener("click", () => find(next));
+$("all").addEventListener("click", () => {
+  for (const doc of listed) chosen.set(doc.id, doc);
+  show();
+});
+
+load().then(
+  () => find(),
+  (error) => failed("Your documents", error),
+);

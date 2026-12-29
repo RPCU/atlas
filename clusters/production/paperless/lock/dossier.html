@@ -22,20 +22,64 @@
       </p>
       <form id="form">
         <label
-          >Kind of dossier
-          <select id="kind"></select>
-        </label>
-        <div id="items" class="items"></div>
-        <label
-          >Add another document
+          >Find documents
           <input
             id="search"
             type="search"
-            placeholder="Title"
+            placeholder="In titles and in the text"
             autocomplete="off"
           />
         </label>
+        <div class="filters">
+          <label
+            >Tags
+            <select id="tag">
+              <option value="">Any</option>
+            </select>
+          </label>
+          <label
+            >Type
+            <select id="type">
+              <option value="">Any</option>
+            </select>
+          </label>
+          <label
+            >Correspondent
+            <select id="sender">
+              <option value="">Any</option>
+            </select>
+          </label>
+          <label
+            >Storage path
+            <select id="path">
+              <option value="">Any</option>
+            </select>
+          </label>
+          <label
+            >Has the field
+            <select id="field">
+              <option value="">Any</option>
+            </select>
+          </label>
+          <label>From <input id="from" type="date" /></label>
+          <label>To <input id="to" type="date" /></label>
+        </div>
+        <div id="tags" class="chips"></div>
+        <div class="listhead">
+          <span id="count" aria-live="polite"></span>
+          <button id="clear" type="button" class="quiet" hidden>
+            Clear filters
+          </button>
+          <button id="all" type="button" class="quiet" hidden>
+            Add all shown
+          </button>
+        </div>
         <ul id="found" class="found"></ul>
+        <button id="more" type="button" class="quiet" hidden>Show more</button>
+        <section id="picked" hidden>
+          <h2>In the zip <span id="chosencount"></span></h2>
+          <ul id="chosen" class="chosen"></ul>
+        </section>
         <label class="check"
           ><input id="show" type="checkbox" /> Show passwords of locked
           files</label
@@ -50,7 +94,6 @@
     </main>
     <script src="/lock/qpdf.js"></script>
     <script src="/lock/common.js"></script>
-    <script src="/lock/templates.js"></script>
     <script src="/lock/dossier.js"></script>
   </body>
 </html>
