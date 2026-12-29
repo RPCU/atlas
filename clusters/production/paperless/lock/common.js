@@ -1,4 +1,4 @@
-// Shared by the lock, unlock and replace pages.
+// Shared by the lock, unlock, replace and dossier pages.
 const $ = (id) => document.getElementById(id);
 
 function row(name) {
@@ -67,6 +67,29 @@ async function api(path, options = {}) {
   if (answer.status === 401 || answer.status === 403) throw new SignedOut();
   if (!answer.ok) throw new Error("Paperless answered " + answer.status + ".");
   return answer;
+}
+
+async function original(id) {
+  const path = "/api/documents/" + id + "/download/?original=true";
+  return new Uint8Array(await (await api(path)).arrayBuffer());
+}
+
+// Ends a row with the finished file: to download, or to share from a phone.
+function offer(say, text, file) {
+  const item = say(text, "ok", {
+    href: URL.createObjectURL(file),
+    text: "Download",
+    download: file.name,
+  });
+  if (!navigator.canShare?.({ files: [file] })) return;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "quiet share";
+  button.textContent = "Share…";
+  button.addEventListener("click", () =>
+    navigator.share({ files: [file] }).catch(() => {}),
+  );
+  item.append(button);
 }
 
 // The id of the tag of locked files, or null when there is none yet.

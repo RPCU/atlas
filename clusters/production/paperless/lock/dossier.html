@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Make a dossier · Paperless</title>
+    <link rel="icon" type="image/png" href="/lock/favicon.png" />
+    <link rel="stylesheet" href="/lock/lock.css" />
+  </head>
+  <body>
+    <main>
+      <img src="/lock/logo.png" alt="RPCU" />
+      <nav>
+        <a href="/lock/">Lock</a>
+        <a href="/lock/unlock.html">Unlock</a>
+        <a href="/lock/dossier.html" aria-current="page">Dossier</a>
+      </nav>
+      <h1>Make a dossier</h1>
+      <p>
+        Several papers in one zip. Your browser makes it here, on this device;
+        nothing is sent.
+      </p>
+      <form id="form">
+        <label
+          >Kind of dossier
+          <select id="kind"></select>
+        </label>
+        <div id="items" class="items"></div>
+        <label
+          >Add another document
+          <input
+            id="search"
+            type="search"
+            placeholder="Title"
+            autocomplete="off"
+          />
+        </label>
+        <ul id="found" class="found"></ul>
+        <label class="check"
+          ><input id="show" type="checkbox" /> Show passwords of locked
+          files</label
+        >
+        <div class="buttons">
+          <button id="make" type="submit" disabled>Make the zip</button>
+        </div>
+      </form>
+      <ul id="results" aria-live="polite"></ul>
+      <p class="links"><a href="/">Open Paperless</a></p>
+      <noscript><p class="warn">This page needs JavaScript.</p></noscript>
+    </main>
+    <script src="/lock/qpdf.js"></script>
+    <script src="/lock/common.js"></script>
+    <script src="/lock/templates.js"></script>
+    <script src="/lock/dossier.js"></script>
+  </body>
+</html>

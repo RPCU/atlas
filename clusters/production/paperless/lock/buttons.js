@@ -6,6 +6,8 @@
     "M8 1a2 2 0 0 1 2 2v4H6V3a2 2 0 0 1 2-2m3 6V3a3 3 0 0 0-6 0v4a2 2 0 0 0-2 2v5a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2M5 8h6a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1";
   const OPEN =
     "M11 1a2 2 0 0 0-2 2v4a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h5V3a3 3 0 0 1 6 0v4a.5.5 0 0 1-1 0V3a2 2 0 0 0-2-2M3 8a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1z";
+  const PAPERS =
+    "M13 0H6a2 2 0 0 0-2 2 2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2 2 2 0 0 0 2-2V2a2 2 0 0 0-2-2m0 13V4a2 2 0 0 0-2-2H5a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1M3 4a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z";
   const known = new Map(); // document id -> its link, or null
 
   function icon(shape) {
@@ -65,25 +67,46 @@
     });
   }
 
-  // A copy of the "Documents" entry, so that it always looks like the others.
+  // Copies of the "Documents" entry, so that they always look like the others.
   function sidebar() {
     const entry = document
       .querySelector('#sidebarMenu a[href$="/documents"]')
       ?.closest("li");
     if (!entry || document.querySelector(".rpcu-lock")) return;
+    entry.after(
+      copyOf(entry, {
+        name: "rpcu-lock",
+        href: "/lock/",
+        label: "Lock and upload",
+        about: "Add a PDF protected with a password",
+        title: "Lock and upload a PDF",
+        shape: LOCKED,
+      }),
+      copyOf(entry, {
+        name: "rpcu-dossier",
+        href: "/lock/dossier.html",
+        label: "Make a dossier",
+        about: "Several documents in one zip, to send to someone",
+        title: "Make a dossier",
+        shape: PAPERS,
+      }),
+    );
+  }
+
+  function copyOf(entry, { name, href, label, about, title, shape }) {
     const li = entry.cloneNode(true);
     const a = li.querySelector("a");
-    li.classList.add("rpcu-lock");
+    li.classList.add(name);
     a.classList.remove("active");
     a.removeAttribute("aria-current");
-    a.href = "/lock/";
-    a.title = "Add a PDF protected with a password";
+    a.href = href;
+    a.title = about;
     const svg = a.querySelector("svg");
     svg.setAttribute("viewBox", "0 0 16 16");
-    svg.replaceChildren(icon(LOCKED).firstChild);
-    a.querySelector(".nav-link-label").textContent = "Lock and upload";
-    opens(a, "Lock and upload a PDF");
-    entry.after(li);
+    svg.replaceChildren(icon(shape).firstChild);
+    a.querySelector(".nav-link-label").textContent = label;
+    opens(a, title);
+    return li;
   }
 
   async function read(path) {
