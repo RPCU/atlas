@@ -36,13 +36,12 @@ def same_author(a, b):
 
 
 def guesses(title, authors, stem, folder):
-    """(title, authors) to try: what the file says, then what its name says."""
-    hints = [a for a in authors + [folder] if a]
-    yield title, hints
+    """(title, authors) to try: what Komga says, then what the file's name says."""
+    yield title, authors or [folder] * bool(folder)
     left, dash, right = stem.partition(" - ")
     if dash:
-        yield right, hints + [left]
-        yield left, hints + [right]
+        yield right, [left]
+        yield left, [right]
 
 
 def pick(docs, title, authors):
@@ -64,7 +63,7 @@ def find(title, authors, isbn, stem, folder):
                 return d
     for t, hints in guesses(title, authors, stem, folder):
         # A title alone is not enough: "My diary" is also someone's book.
-        if words(t) and hints and (d := pick(search(title=t, author=hints[-1]), t, hints)):
+        if words(t) and hints and (d := pick(search(title=t, author=hints[0]), t, hints)):
             return d
     return None
 
@@ -77,29 +76,33 @@ def plain(text):
     return "".join(c for c in text if c == "\n" or unicodedata.category(c)[0] != "C").strip()[:4000]
 
 
-def complete(book, folder, has_cover):
-    """(what to change in Komga, cover or None, title and author found), or None."""
+def complete(book, folder, has_cover, replace=False):
+    """(what to change in Komga, cover or None, title and author found), or None.
+
+    replace: a year, summary, link and cover already there are changed too.
+    """
     meta, stem = book["metadata"], book["name"]
     authors = [a["name"] for a in meta["authors"] if a["role"] == "writer"]
     work = find(meta["title"], authors, re.sub(r"[ -]", "", meta["isbn"]), stem, folder)
     if not work or not re.fullmatch(r"/works/OL\d+W", work["key"]):
         return None
     new = {}
+    free = lambda k: replace or not meta[k] and not meta[k + "Lock"]
     if meta["title"] == stem != plain(work["title"]) and not meta["titleLock"]:
         new["title"] = plain(work["title"])
     if not meta["authors"] and not meta["authorsLock"]:
         new["authors"] = [{"name": plain(n), "role": "writer"} for n in work["author_name"][:3]]
-    if not meta["releaseDate"] and not meta["releaseDateLock"] and 1000 <= work.get("first_publish_year", 0) <= 2100:
+    if free("releaseDate") and 1000 <= work.get("first_publish_year", 0) <= 2100:
         new["releaseDate"] = f"{work['first_publish_year']}-01-01"
-    if not meta["summary"] and not meta["summaryLock"]:
+    if free("summary"):
         if text := plain(json.loads(fetch(SITE + work["key"] + ".json")).get("description")):
             new["summary"] = text
-    if not meta["links"] and not meta["linksLock"]:
+    if free("links"):
         new["links"] = [{"label": "Open Library", "url": SITE + work["key"]}]
     # Locked, or Komga would empty them when it reads the file again.
     new |= {f"{k}Lock": True for k in list(new)}
     cover = None
-    if not has_cover and isinstance(work.get("cover_i"), int) and work["cover_i"] > 0:
+    if (replace or not has_cover) and isinstance(work.get("cover_i"), int) and work["cover_i"] > 0:
         data = fetch(f"{COVERS}/b/id/{work['cover_i']}-L.jpg?default=false", 8 << 20)
         cover = data if data.startswith(b"\xff\xd8\xff") else None
     return new, cover, f"{plain(work['title'])}, by {plain(work['author_name'][0])}"

@@ -47,6 +47,42 @@
         </p>
       </form>
       <ul id="list" aria-live="polite"></ul>
+      <section id="there" hidden>
+        <h2>Books already in Komga</h2>
+        <p class="soft">
+          Correct a title or author, and look up what is missing.
+        </p>
+        <input
+          id="filter"
+          type="search"
+          placeholder="Find a book"
+          aria-label="Find a book"
+          autocomplete="off"
+        />
+        <ul id="books"></ul>
+      </section>
+      <template id="book">
+        <li>
+          <details>
+            <summary><b></b><small></small></summary>
+            <form>
+              <label
+                >Title
+                <input name="title" maxlength="300" required autocomplete="off"
+              /></label>
+              <label
+                >Author <input name="author" maxlength="300" autocomplete="off"
+              /></label>
+              <label class="check"
+                ><input name="replace" type="checkbox" /> Also replace the year,
+                summary and cover it has</label
+              >
+              <button>Save and look up</button>
+              <span role="status"></span>
+            </form>
+          </details>
+        </li>
+      </template>
     </main>
   </body>
 </html>

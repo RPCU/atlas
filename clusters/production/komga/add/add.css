@@ -13,11 +13,11 @@ small, #hint { color: var(--soft); font-size: .875rem; }
 .drop { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 44px 20px; border: 2px dashed var(--line); border-radius: 16px; background: var(--card); text-align: center; cursor: pointer; }
 .drop input { position: absolute; opacity: 0; pointer-events: none; }
 .drop:hover, .drop.over, .drop:focus-within { border-color: var(--main); }
-.drop:focus-within, a:focus-visible, #folder:focus-visible { outline: 3px solid var(--main); outline-offset: 2px; }
+.drop:focus-within, a:focus-visible, input:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px solid var(--main); outline-offset: 2px; }
 .drop u { color: var(--main); }
 .folder { display: block; margin: 20px 0 6px; font-weight: 600; }
 .folder small { font-weight: 400; }
-#folder { width: 100%; padding: 11px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: inherit; font: inherit; }
+#folder, #filter, li input:not([type=checkbox]) { width: 100%; padding: 11px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: inherit; font: inherit; }
 ul { margin: 24px 0 0; padding: 0; list-style: none; }
 li { margin-top: 10px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
 li b { display: block; overflow-wrap: anywhere; }
@@ -25,3 +25,15 @@ li small { display: block; }
 li progress { width: 100%; height: 6px; margin-top: 6px; accent-color: var(--main); }
 li.done span { color: var(--good); }
 li.bad span { color: var(--bad); }
+h2 { margin: 40px 0 4px; font-size: 1.2rem; }
+.soft { margin: 0 0 12px; color: var(--soft); }
+#books { margin-top: 0; }
+summary { cursor: pointer; list-style: none; }
+summary::after { content: "Update"; color: var(--main); font-size: .875rem; }
+details[open] summary::after { content: "Close"; }
+#books form { display: grid; gap: 12px; margin-top: 14px; }
+#books label { font-size: .875rem; font-weight: 600; }
+#books .check { font-weight: 400; }
+#books [name=title], #books [name=author] { margin-top: 4px; background: var(--bg); }
+button { justify-self: start; padding: 10px 18px; border: 0; border-radius: 999px; background: var(--main); color: light-dark(#fff, #0b1222); font: 600 1rem/1.3 system-ui, sans-serif; cursor: pointer; }
+button:disabled { opacity: .6; cursor: default; }
