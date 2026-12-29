@@ -17,6 +17,7 @@ resources:
   - media
   - jellyfin
   - radarr
+  - chaptarr
   - prowlarr
   - qbittorrent
   - sonarr

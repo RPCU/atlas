@@ -557,6 +557,9 @@ pages:
               - title: Sonarr | Series library and downloads
                 url: https://sonarr.production.rpcu.lan
                 icon: di:sonarr
+              - title: Chaptarr | Book library, read in Komga
+                url: https://chaptarr.production.rpcu.lan
+                icon: mdi:book-open-variant
               - title: Prowlarr | Search sources for downloads
                 url: https://prowlarr.production.rpcu.lan
                 icon: di:prowlarr

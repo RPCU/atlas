@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: chaptarr
+spec:
+  type: ClusterIP
+  ports:
+    - port: 8789
+      targetPort: chaptarr
+  selector:
+    app: chaptarr

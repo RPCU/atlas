@@ -1,0 +1,99 @@
+# Chaptarr (a Readarr fork, beta): book library. Its ebooks are Komga's Books
+# library: both use media:/books. Names, formats and folder are set in its
+# database, see AGENTS.md.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: chaptarr
+  labels:
+    app: chaptarr
+spec:
+  strategy:
+    type: Recreate
+  replicas: 1
+  selector:
+    matchLabels:
+      app: chaptarr
+  template:
+    metadata:
+      labels:
+        app: chaptarr
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: chaptarr
+          # The stable release (same image as :latest).
+          image: docker.io/chaptarr/chaptarr:0.9.1000@sha256:bacb27cc04abe1900412df45ad5ad4e392368fe3e783012824b2ad768c72daa1
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            # ~110Mi idle; adding an author with 2900 editions took 660Mi.
+            requests:
+              memory: 208Mi
+              cpu: 10m
+            limits:
+              memory: 1Gi
+          ports:
+            - name: chaptarr
+              containerPort: 8789
+          env:
+            - name: TZ
+              value: Europe/Paris
+            - name: UMASK
+              value: "002"
+            # Login is oauth2-proxy's, as for the other arrs.
+            - name: Chaptarr__Auth__Method
+              value: External
+            - name: Chaptarr__Auth__ApiKey
+              valueFrom:
+                secretKeyRef:
+                  name: chaptarr-config
+                  key: API_KEY
+            - name: Chaptarr__Server__AllowedHosts
+              value: chaptarr.production.rpcu.lan,chaptarr.media,chaptarr
+            - name: DOTNET_SYSTEM_IO_DISABLESTATX
+              value: "1"
+          startupProbe: &probe
+            httpGet:
+              path: /ping
+              port: chaptarr
+              httpHeaders:
+                # Other names, such as the pod's address, are refused.
+                - name: Host
+                  value: localhost
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            <<: *probe
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            <<: *probe
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 5
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            # The whole volume, as in the other arrs: downloads and library on
+            # one mount, so imports are hardlinks.
+            - name: media
+              mountPath: /media
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: chaptarr-config
+        - name: media
+          persistentVolumeClaim:
+            claimName: media
