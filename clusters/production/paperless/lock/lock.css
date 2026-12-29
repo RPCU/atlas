@@ -214,12 +214,55 @@ nav a[aria-current] {
 }
 .filters {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr 1fr 1fr;
   gap: 10px;
 }
 .filters label {
   min-width: 0;
   font-size: 0.85rem;
+}
+.tight {
+  gap: 8px;
+}
+.tight > input {
+  margin: 0;
+  padding: 7px 10px;
+}
+.tight .buttons button {
+  padding: 8px;
+}
+.tight .chosen input {
+  padding: 5px 8px;
+}
+summary {
+  font-size: 0.9rem;
+  color: var(--dim);
+  cursor: pointer;
+}
+details .filters {
+  margin-top: 8px;
+}
+.filters :is(input, select) {
+  padding: 5px 8px;
+}
+.scroll {
+  max-height: 172px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.scroll li:first-child {
+  margin-top: 0;
+}
+.found.scroll {
+  margin: 0;
+}
+.found.scroll li {
+  margin-top: 4px;
+}
+.found.scroll button {
+  padding: 4px 10px;
+  font-size: 0.9rem;
+  line-height: 1.35;
 }
 .chips:empty {
   display: none;
@@ -236,7 +279,7 @@ nav a[aria-current] {
   color: var(--dim);
 }
 :is(.chips, .listhead, .chosen) button {
-  padding: 4px 12px;
+  padding: 2px 10px;
   font-size: 0.85rem;
   font-weight: 400;
 }
@@ -251,9 +294,12 @@ h2 span {
   font-weight: 400;
 }
 .chosen {
-  margin: 0;
+  margin: 6px 0 0;
 }
 .chosen li {
+  margin-top: 4px;
+  padding: 4px 10px;
+  font-size: 0.9rem;
   display: grid;
   grid-template-columns: 1fr auto auto;
   align-items: center;
@@ -301,6 +347,7 @@ h2 span {
 .inside main > img,
 .inside nav,
 .inside h1,
+.inside .intro,
 .inside .links,
 .inside.given .pick {
   display: none;

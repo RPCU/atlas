@@ -3,7 +3,7 @@
 const form = $("form");
 let busy = false;
 let asked = 0;
-let next = 2;
+let next = 0; // the page of results to add, 0 when there is none
 let listed = []; // the documents found, as shown
 const chosen = new Map(); // id -> document, in the order they were added
 const passwords = new Map(); // id -> its input
@@ -83,6 +83,9 @@ async function find(page = 1) {
   const mine = ++asked;
   const query = filters();
   $("clear").hidden = !query.size;
+  const used =
+    query.size - query.has("text") - query.has("tags__id__all") + tags.size;
+  $("filters").textContent = used ? `Filters (${used})` : "Filters";
   query.set("page", page);
   query.set("page_size", "10");
   query.set("ordering", "-created");
@@ -90,19 +93,27 @@ async function find(page = 1) {
     "fields",
     "id,title,created,correspondent,document_type,tags,original_file_name",
   );
-  $("more").hidden = true;
+  next = 0;
   try {
     const answer = await (await api("/api/documents/?" + query)).json();
     if (mine !== asked) return;
     listed = page === 1 ? answer.results : [...listed, ...answer.results];
-    next = page + 1;
-    $("more").hidden = !answer.next;
+    next = answer.next ? page + 1 : 0;
     $("count").textContent = count(answer.count, "document");
   } catch (error) {
     if (mine === asked) failed("Your documents", error);
     return;
   }
   show();
+  if (page === 1) $("found").scrollTop = 0;
+  fill();
+}
+
+// The list goes on as it is scrolled.
+function fill() {
+  const list = $("found");
+  if (next && list.scrollHeight - list.scrollTop - list.clientHeight < 80)
+    find(next);
 }
 
 function failed(what, error) {
@@ -153,7 +164,12 @@ function picked(doc) {
 
 function show() {
   const docs = [...chosen.values()];
+  const at = document.activeElement?.dataset.id;
   $("found").replaceChildren(...listed.map(found));
+  if (at)
+    $("found")
+      .querySelector(`[data-id="${at}"]`)
+      ?.focus({ preventScroll: true });
   $("all").hidden = !listed.some((doc) => !chosen.has(doc.id));
   $("chosen").replaceChildren(...docs.map(picked));
   $("chosencount").textContent = count(docs.length, "document");
@@ -316,7 +332,7 @@ $("clear").addEventListener("click", () => {
   tags.clear();
   find();
 });
-$("more").addEventListener("click", () => find(next));
+$("found").addEventListener("scroll", fill);
 $("all").addEventListener("click", () => {
   for (const doc of listed) chosen.set(doc.id, doc);
   show();
