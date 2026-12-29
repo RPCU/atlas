@@ -19,6 +19,8 @@ ADMIN = base64.b64encode(f'{os.environ["KOMGA_EMAIL"]}:{os.environ["KOMGA_PASSWO
 EDITORS = set(os.environ.get("EDITORS", "").split(",")) - {""}
 MAX = 2 << 30  # one file
 SPARE = int(os.environ.get("SPARE", 500 << 30))  # left free: the films share this volume
+# Omnibus' watched folder: it files what lands there into the Manga library.
+MANGA = pathlib.Path(os.environ["MANGA"]) if os.environ.get("MANGA") else None
 SINGLES = "Singles"  # the library's folder for books on their own
 KINDS = {"epub": "epub", "pdf": "pdf", "cbz": "cbz", "zip": "cbz", "cbr": "cbr", "rar": "cbr"}
 FILES = {"": ("index.html", "text/html"), "add.css": ("add.css", "text/css"), "add.js": ("add.js", "text/javascript")}
@@ -259,7 +261,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_header("Content-Length", "0")
             return self.end_headers()
         if url.path == "/add/api/me":
-            return self.answer(lambda: {"edit": may_edit(self.me()), "folders": folders()})
+            return self.answer(lambda: {"edit": may_edit(self.me()), "folders": folders(), "manga": MANGA is not None})
         if url.path == "/add/api/books":
             return self.answer(self.books)
         if url.path == "/add/api/details":
@@ -366,6 +368,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if not kind:
             hint = " Komga can't open Kindle files." if ext.lower() in ("mobi", "azw", "azw3", "kfx") else ""
             raise Refused(415, f"Only EPUB, PDF, CBZ and CBR.{hint}")
+        manga = query.get("library") == "manga"
+        if manga and not MANGA:
+            raise Refused(400, "There is no Manga library here.")
+        if manga and kind not in ("cbz", "cbr", "epub"):
+            raise Refused(415, "Omnibus takes only CBZ, CBR and EPUB. Add a PDF to Books.")
         if not stem:
             raise Refused(400, "This file needs a name.")
         size = int(self.headers.get("Content-Length") or 0)
@@ -373,12 +380,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
             raise Refused(411, "This file is empty.")
         if size > MAX:
             raise Refused(413, "This file is over 2 GB.")
-        disk = os.statvfs(ROOT)
+        root = MANGA if manga else ROOT
+        disk = os.statvfs(root)
         if disk.f_bavail * disk.f_frsize < size + SPARE:
             raise Refused(507, "Not enough space left for this file.")
         if not uploads.acquire(blocking=False):
             raise Refused(429, "Too many uploads at once. Try again in a moment.")
-        part = ROOT / f".{uuid.uuid4().hex}.part"  # not a book to Komga or Chaptarr
+        part = root / f".{uuid.uuid4().hex}.part"  # hidden: not a book to Komga, Chaptarr or Omnibus
         try:
             with open(part, "xb") as f:
                 left = size
@@ -389,15 +397,18 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     f.write(data)
                     left -= len(data)
             found = check(part, kind)
-            place = folder(clean(query.get("folder", ""), 120) or found or SINGLES)
+            place = MANGA if manga else folder(clean(query.get("folder", ""), 120) or found or SINGLES)
             book = place / f"{stem}.{kind}"
             try:
                 os.link(part, book)  # fails if the name is taken: never replaces a book
             except FileExistsError:
-                raise Refused(409, f"“{book.name}” is already in {place.name}.")
+                raise Refused(409, f"“{book.name}” is already {'waiting for Omnibus' if manga else f'in {place.name}'}.")
         finally:
             part.unlink(missing_ok=True)
             uploads.release()
+        if manga:
+            print("added by", who + ": manga", book.name, size, flush=True)
+            return {"manga": True}
         wanted.set()
         path = str(book.relative_to(ROOT))
         print("added by", who + ":", path, size, flush=True)
@@ -414,7 +425,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     os.umask(0o002)
-    for old in ROOT.glob(".*.part"):  # left by a restart
+    for old in [*ROOT.glob(".*.part"), *(MANGA.glob(".*.part") if MANGA else [])]:  # left by a restart
         if re.fullmatch(r"\.[0-9a-f]{32}\.part", old.name):
             old.unlink(missing_ok=True)
     threading.Thread(target=scanner, daemon=True).start()
