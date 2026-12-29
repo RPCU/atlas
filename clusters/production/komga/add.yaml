@@ -1,5 +1,5 @@
 # komga.rpcu.io/add/: drop books into the Books library (add/server.py). Uses the
-# visitor's Komga login; only the accounts in ADD_USERS may add.
+# visitor's Komga login; anyone signed in may add.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -41,9 +41,6 @@ spec:
             - name: http
               containerPort: 8080
           env:
-            # Komga user ids, comma separated (Komga API: /api/v2/users).
-            - name: ADD_USERS
-              value: 0SMCEC3Z937N3
             # Starting a scan needs a Komga admin.
             - name: KOMGA_EMAIL
               valueFrom:
