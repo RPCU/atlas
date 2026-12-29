@@ -1,8 +1,8 @@
 """Drop books into Komga's Books library: komga.rpcu.io/add/
 
 Standard library only. Who you are comes from Komga: the page's cookie is sent to
-Komga's own "who am I", and only the accounts in ADD_USERS may upload. Files are
-checked, never replace one that exists, and appear in the library only when whole.
+Komga's own "who am I", and anyone signed in may upload. Files are checked,
+never replace one that exists, and appear in the library only when whole.
 """
 import base64, http.server, json, os, pathlib, re, threading, time, unicodedata
 import urllib.error, urllib.parse, urllib.request, uuid, zipfile
@@ -11,10 +11,9 @@ import xml.etree.ElementTree as ET
 ROOT = pathlib.Path(os.environ.get("BOOKS", "/books"))
 PAGE = pathlib.Path(os.environ.get("PAGE", "/app"))
 KOMGA = os.environ.get("KOMGA_URL", "http://komga:25600")
-USERS = set(os.environ["ADD_USERS"].split(","))
 ADMIN = base64.b64encode(f'{os.environ["KOMGA_EMAIL"]}:{os.environ["KOMGA_PASSWORD"]}'.encode()).decode()
 MAX = 2 << 30  # one file
-SPARE = int(os.environ.get("SPARE", 20 << 30))  # left free on the volume
+SPARE = int(os.environ.get("SPARE", 500 << 30))  # left free: the films share this volume
 SINGLES = "Singles"  # the library's folder for books on their own
 KINDS = {"epub": "epub", "pdf": "pdf", "cbz": "cbz", "zip": "cbz", "cbr": "cbr", "rar": "cbr"}
 FILES = {"": ("index.html", "text/html"), "add.css": ("add.css", "text/css"), "add.js": ("add.js", "text/javascript")}
@@ -158,14 +157,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if not cookie:
             raise Refused(401, "Sign in to Komga first.")
         try:
-            me = komga("v2/users/me", {"Cookie": cookie})
+            return komga("v2/users/me", {"Cookie": cookie})["id"]
         except urllib.error.HTTPError as e:
             if e.code in (401, 403):
                 raise Refused(401, "Sign in to Komga first.")
             raise
-        if me["id"] not in USERS:
-            raise Refused(403, "Your account can't add books. Ask the person who runs this Komga.")
-        return me["id"]
 
     def answer(self, work):
         try:
