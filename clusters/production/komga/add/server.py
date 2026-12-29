@@ -4,9 +4,12 @@ Standard library only. Who you are comes from Komga: the page's cookie is sent t
 Komga's own "who am I", and anyone signed in may upload. Files are checked,
 never replace one that exists, and appear in the library only when whole.
 """
-import base64, http.server, json, os, pathlib, re, threading, time, unicodedata
+import base64, http.server, json, os, pathlib, queue, re, sys, threading, time, unicodedata
 import urllib.error, urllib.parse, urllib.request, uuid, zipfile
 import xml.etree.ElementTree as ET
+
+sys.path.insert(0, os.environ.get("PAGE", "/app"))
+import details
 
 ROOT = pathlib.Path(os.environ.get("BOOKS", "/books"))
 PAGE = pathlib.Path(os.environ.get("PAGE", "/app"))
@@ -26,15 +29,15 @@ class Refused(Exception):
         self.status = status
 
 
-def komga(path, headers, method="GET"):
-    req = urllib.request.Request(f"{KOMGA}/api/{path}", method=method, headers=headers)
+def komga(path, headers, method="GET", data=None):
+    req = urllib.request.Request(f"{KOMGA}/api/{path}", data, headers, method=method)
     with urllib.request.urlopen(req, timeout=15) as r:
         body = r.read()
     return json.loads(body) if body else None
 
 
-def admin(path, method="GET"):
-    return komga(path, {"Authorization": f"Basic {ADMIN}"}, method)
+def admin(path, method="GET", data=None, kind="application/json"):
+    return komga(path, {"Authorization": f"Basic {ADMIN}", "Content-Type": kind}, method, data)
 
 
 def clean(name, limit=180):
@@ -124,6 +127,65 @@ def scanner():
             print("scan failed:", e, flush=True)
 
 
+def in_komga(path):
+    """The book Komga made of an added file, once it has read it."""
+    for b in admin(f"v1/books?library_id={library()}&sort=createdDate,desc&size=100")["content"]:
+        if b["url"] == f"/books/{path}" and not b["deleted"] and b["media"]["status"] not in ("UNKNOWN", "OUTDATED"):
+            return b
+    return None
+
+
+def has_cover(book):
+    try:
+        req = urllib.request.Request(f"{KOMGA}/api/v1/books/{book}/thumbnail", headers={"Authorization": f"Basic {ADMIN}"})
+        urllib.request.urlopen(req, timeout=15).close()
+        return True
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return False
+        raise
+
+
+def fill(path, folder):
+    for _ in range(60):
+        if book := in_komga(path):
+            break
+        time.sleep(3)
+    if not book or book["media"]["status"] != "READY":
+        return {"found": ""}
+    time.sleep(3)  # Komga reads the details and the cover just after the pages
+    book = admin(f"v1/books/{book['id']}")
+    result = details.complete(book, "" if folder == SINGLES else folder, has_cover(book["id"]))
+    if not result:
+        return {"found": ""}
+    new, cover, found = result
+    if new:
+        admin(f"v1/books/{book['id']}/metadata", "PATCH", json.dumps(new).encode())
+    if cover:
+        line = uuid.uuid4().hex
+        form = f'--{line}\r\nContent-Disposition: form-data; name="file"; filename="cover.jpg"\r\nContent-Type: image/jpeg\r\n\r\n'.encode()
+        admin(f"v1/books/{book['id']}/thumbnails?selected=true", "POST", form + cover + f"\r\n--{line}--\r\n".encode(), f"multipart/form-data; boundary={line}")
+    added = [k for k in ("title", "authors", "releaseDate", "summary") if k in new] + ["cover"] * bool(cover)
+    return {"found": found, "added": added}
+
+
+jobs = queue.Queue(200)
+looked = {}  # path -> what was found, for the page
+
+
+def filler():
+    """One book after the other: kind to Open Library."""
+    while True:
+        path, folder = jobs.get()
+        try:
+            looked[path] = fill(path, folder)
+        except Exception as e:
+            print("details failed:", path, type(e).__name__, e, flush=True)
+            looked[path] = {"found": "", "failed": True}
+        while len(looked) > 500:
+            looked.pop(next(iter(looked)))
+
+
 class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     timeout = 120
@@ -195,11 +257,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send(404, {"error": "Not found."})
 
     def book(self, path):
-        """What Komga made of an added file, once it has read it."""
-        for b in admin(f"v1/books?library_id={library()}&sort=createdDate,desc&size=100")["content"]:
-            if b["url"] == f"/books/{path}" and not b["deleted"] and b["media"]["status"] not in ("UNKNOWN", "OUTDATED"):
-                return {"id": b["id"], "ready": b["media"]["status"] == "READY", "title": b["metadata"]["title"]}
-        return {}
+        if not (b := in_komga(path)):
+            return {}
+        return {"id": b["id"], "ready": b["media"]["status"] == "READY", "title": b["metadata"]["title"], "details": looked.get(path)}
 
     def do_PUT(self):
         self.close_connection = True  # a refused upload leaves its body unread
@@ -254,7 +314,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
         wanted.set()
         path = str(book.relative_to(ROOT))
         print("added by", who + ":", path, size, flush=True)
-        return {"path": path, "folder": place.name}
+        # Comics: Open Library knows few, and mixes up their volumes.
+        look = kind in ("epub", "pdf")
+        if look:
+            looked.pop(path, None)
+            try:
+                jobs.put_nowait((path, place.name))
+            except queue.Full:
+                look = False
+        return {"path": path, "folder": place.name, "look": look}
 
 
 if __name__ == "__main__":
@@ -263,4 +331,5 @@ if __name__ == "__main__":
         if re.fullmatch(r"\.[0-9a-f]{32}\.part", old.name):
             old.unlink(missing_ok=True)
     threading.Thread(target=scanner, daemon=True).start()
+    threading.Thread(target=filler, daemon=True).start()
     http.server.ThreadingHTTPServer(("", int(os.environ.get("PORT", 8080))), Handler).serve_forever()

@@ -27,6 +27,7 @@ configMapGenerator:
   - name: komga-add
     files:
       - add/server.py
+      - add/details.py
       - add/index.html
       - add/add.css
       - add/add.js

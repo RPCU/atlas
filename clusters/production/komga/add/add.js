@@ -22,30 +22,46 @@ function send(file, folder, progress) {
 }
 
 function row(file) {
-  const li = document.createElement('li'), name = document.createElement('b'), text = document.createElement('span'), bar = document.createElement('progress')
+  const li = document.createElement('li'), name = document.createElement('b'), text = document.createElement('span'), more = document.createElement('small'), bar = document.createElement('progress')
   name.textContent = file.name
   text.textContent = 'Waiting…'
+  more.textContent = 'Looking for its details…'
   bar.value = 0
   bar.setAttribute('aria-label', `Sending ${file.name}`)
   li.append(name, text, bar)
   $('list').prepend(li)
-  return { li, text, bar, say(t, kind = '') { text.textContent = t; li.className = kind; if (kind) bar.remove() } }
+  return { li, text, more, bar, say(t, kind = '') { text.textContent = t; li.className = kind; if (kind) bar.remove() } }
 }
 
 // Komga reads the file after the upload: a big one takes a while.
-async function follow(path, r) {
+const names = { title: 'title', authors: 'author', releaseDate: 'year', summary: 'summary', cover: 'cover' }
+
+async function follow(path, look, r) {
+  let shown = false
   for (let i = 0; i < 40; i++) {
     await wait(3000)
     const b = await get(`/add/api/book?${new URLSearchParams({ path })}`)
     if (!b.id) continue
     if (!b.ready) return r.say('Added, but Komga could not open this file.', 'bad')
-    r.say('In Komga. ', 'done')
-    const a = document.createElement('a')
-    a.href = `/book/${b.id}`
-    a.textContent = 'Open'
-    a.setAttribute('aria-label', `Open ${b.title}`)
-    return r.text.append(a)
+    if (!shown) {
+      shown = true
+      r.say('In Komga. ', 'done')
+      const a = document.createElement('a')
+      a.href = `/book/${b.id}`
+      a.textContent = 'Open'
+      a.setAttribute('aria-label', `Open ${b.title}`)
+      r.text.append(a)
+      if (look) r.li.append(r.more)
+    }
+    if (!look) return
+    const d = b.details
+    if (!d) continue
+    r.more.textContent = d.failed ? 'Open Library did not answer: details left as they are.'
+      : !d.found ? 'No sure match on Open Library: details left as they are.'
+      : `${d.added.length ? `Added from Open Library: ${d.added.map(k => names[k]).join(', ')}.` : 'It already had its details.'} Matched “${d.found}”.`
+    return
   }
+  if (shown) return r.more.remove()
   r.say('Added. Komga will show it when it has read it.', 'done')
 }
 
@@ -62,7 +78,7 @@ function add(files) {
       sending--
       if (!a.path) return r.say(a.error ?? lost.error, 'bad')
       r.say(`Added to ${a.folder}. Komga is reading it…`, 'done')
-      follow(a.path, r)
+      follow(a.path, a.look, r)
     })
   }
 }
