@@ -339,22 +339,27 @@ spec:
                 seccompProfile:
                   type: RuntimeDefault
               initContainers:
-                # Reading Japanese: upstream installs languages with apt, as root. Kept on
-                # the volume, so this only downloads once.
-                - name: japanese
+                # Languages to read that the image lacks: upstream installs them with apt,
+                # as root. Kept on the volume, so each only downloads once. Another one is a
+                # line in FILES, a volumeMount and PAPERLESS_OCR_LANGUAGE.
+                - name: languages
                   image: ghcr.io/paperless-ngx/paperless-ngx:3.6.3
                   command: ["/bin/bash", "-euc"]
                   args:
                     - |
                       cd /ocr
-                      ok() { echo "$SUM  $1" | sha256sum --check --status 2>/dev/null; }
-                      ok jpn.traineddata && exit 0
-                      curl -fsSL --retry 5 -o new "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/jpn.traineddata"
-                      ok new
-                      mv new jpn.traineddata
+                      ok() { echo "$1  $2" | sha256sum --check --status 2>/dev/null; }
+                      echo "$FILES" | while read -r sum file; do
+                        ok "$sum" "$file" && continue
+                        curl -fsSL --retry 5 -o new "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/$file"
+                        ok "$sum" new
+                        mv new "$file"
+                      done
                   env:
-                    - name: SUM
-                      value: 1f5de9236d2e85f5fdf4b3c500f2d4926f8d9449f28f5394472d9e8d83b91b4d
+                    - name: FILES
+                      value: |-
+                        1f5de9236d2e85f5fdf4b3c500f2d4926f8d9449f28f5394472d9e8d83b91b4d jpn.traineddata
+                        79df64caf7bcfb2a27df5042ecb6121e196eada34da774956995747636d5bfa1 vie.traineddata
                   securityContext: &hardened
                     allowPrivilegeEscalation: false
                     capabilities:
@@ -406,9 +411,9 @@ spec:
                     # Files that say what they are, also without Paperless.
                     - name: PAPERLESS_FILENAME_FORMAT
                       value: "{{ created_year }}/{{ correspondent }}/{{ created }} {{ title }}"
-                    # jpn comes from the init container.
+                    # jpn and vie come from the init container.
                     - name: PAPERLESS_OCR_LANGUAGE
-                      value: fra+eng+jpn
+                      value: fra+eng+jpn+vie
                     # Small on purpose: one document at a time.
                     - name: PAPERLESS_TASK_WORKERS
                       value: "1"
@@ -480,6 +485,10 @@ spec:
                     - name: data
                       mountPath: /usr/share/tesseract-ocr/5/tessdata/jpn.traineddata
                       subPath: ocr/jpn.traineddata
+                      readOnly: true
+                    - name: data
+                      mountPath: /usr/share/tesseract-ocr/5/tessdata/vie.traineddata
+                      subPath: ocr/vie.traineddata
                       readOnly: true
                     - name: owner
                       mountPath: /usr/src/paperless/src/rpcu_owner
