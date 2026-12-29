@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lock a document · Paperless</title>
+    <link rel="icon" type="image/png" href="/lock/favicon.png" />
+    <link rel="stylesheet" href="/lock/lock.css" />
+  </head>
+  <body>
+    <main>
+      <img src="/lock/logo.png" alt="RPCU" />
+      <nav>
+        <a href="/lock/" aria-current="page">Lock</a>
+        <a href="/lock/unlock.html">Unlock</a>
+      </nav>
+      <h1>Lock a document</h1>
+      <p>
+        Your browser makes a locked copy here, on this device, and adds it to
+        Paperless with the same title and labels. The original stays until you
+        have checked the copy.
+      </p>
+      <form id="form">
+        <p id="which" class="which">Loading…</p>
+        <label
+          >Password
+          <input
+            id="password"
+            type="password"
+            autocomplete="new-password"
+            minlength="8"
+            required
+          />
+        </label>
+        <label
+          >Password again
+          <input
+            id="again"
+            type="password"
+            autocomplete="new-password"
+            required
+          />
+        </label>
+        <label class="check"
+          ><input id="show" type="checkbox" /> Show the password</label
+        >
+        <p class="warn">
+          Without the password nobody can open the file, you included. Save it
+          in Vaultwarden first.
+        </p>
+        <div class="buttons">
+          <button id="send" type="submit" disabled>Make a locked copy</button>
+        </div>
+      </form>
+      <ul id="results" aria-live="polite"></ul>
+      <div id="finish" class="finish" hidden>
+        <p>
+          Open the locked copy and check that your password works. Then move the
+          unlocked original to the trash.
+        </p>
+        <a id="look" target="_blank" rel="noopener">Open the locked copy</a>
+        <button id="trash" type="button">Move the original to the trash</button>
+      </div>
+      <p class="links"><a href="/">Open Paperless</a></p>
+      <noscript><p class="warn">This page needs JavaScript.</p></noscript>
+    </main>
+    <script src="/lock/qpdf.js"></script>
+    <script src="/lock/common.js"></script>
+    <script src="/lock/replace.js"></script>
+  </body>
+</html>

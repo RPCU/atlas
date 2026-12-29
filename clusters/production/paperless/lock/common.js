@@ -1,4 +1,4 @@
-// Shared by the lock and unlock pages.
+// Shared by the lock, unlock and replace pages.
 const $ = (id) => document.getElementById(id);
 
 function row(name) {
@@ -75,10 +75,100 @@ async function lockedTag() {
   return (await answer.json()).results[0]?.id ?? null;
 }
 
+async function lock(bytes, password) {
+  const locked = await qpdf(bytes, [
+    "--encrypt",
+    "--user-password=" + password,
+    "--owner-password=" + password,
+    "--bits=256",
+    "--",
+  ]);
+  if (!locked) {
+    throw new Error(
+      mentions(bytes, "/Encrypt")
+        ? "This PDF already has a password: add it to Paperless as it is."
+        : "This file can't be read as a PDF.",
+    );
+  }
+  // Never trust it blindly: closed without the password, whole with it.
+  const open = await qpdf(locked, ["--decrypt"]);
+  const whole = await qpdf(locked, ["--password=" + password, "--decrypt"]);
+  if (open || !whole) throw new Error("Locking failed. Nothing was sent.");
+  return new Blob([locked], { type: "application/pdf" });
+}
+
+// matching_algorithm 0: Paperless must never put this tag on a file by itself.
+async function newLockedTag() {
+  const answer = await api("/api/tags/", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      name: "Locked",
+      color: "#2a4a86",
+      matching_algorithm: 0,
+    }),
+  });
+  return (await answer.json()).id;
+}
+
+const useLockedTag = async () => (await lockedTag()) ?? (await newLockedTag());
+
+// Gives the id of the task that takes the file in. `more`: other fields.
+async function send(blob, name, title, tags, more = {}) {
+  const body = new FormData();
+  body.append("document", blob, name);
+  if (title) body.append("title", title);
+  for (const tag of tags) body.append("tags", tag);
+  for (const [field, value] of Object.entries(more)) body.append(field, value);
+  const answer = await api("/api/documents/post_document/", {
+    method: "POST",
+    body,
+  });
+  return answer.json();
+}
+
 const signIn = () => ({
-  href: "/accounts/login/?next=" + location.pathname,
+  href:
+    "/accounts/login/?next=" +
+    encodeURIComponent(
+      (window.parent === window ? location : parent.location).pathname +
+        (window.parent === window ? location : parent.location).search,
+    ),
   text: "Sign in",
 });
+
+// The document a button in Paperless (buttons.js) sent the visitor here for.
+const given = /^\d+$/.exec(
+  new URLSearchParams(location.search).get("doc"),
+)?.[0];
+
+// Inside Paperless, in the window of buttons.js: its colours, without the logo and
+// the links of the full page.
+const inside = window.parent !== window;
+if (inside) {
+  const root = document.documentElement;
+  const theirs = getComputedStyle(parent.document.body);
+  const set = (name, value) => value && root.style.setProperty(name, value);
+  root.classList.add("inside");
+  root.classList.toggle("given", !!given);
+  set(
+    "color-scheme",
+    getComputedStyle(parent.document.documentElement).colorScheme,
+  );
+  set("--card", theirs.getPropertyValue("--bs-body-bg"));
+  set("--bg", theirs.getPropertyValue("--pngx-bg-darker"));
+  set("--line", theirs.getPropertyValue("--bs-border-color"));
+  set("--text", theirs.color);
+  set("--dim", theirs.getPropertyValue("--bs-secondary-color"));
+  set("--primary", theirs.getPropertyValue("--bs-primary"));
+  set("--link", theirs.getPropertyValue("--bs-primary"));
+  set("--on-primary", theirs.getPropertyValue("--pngx-primary-text-contrast"));
+  // Links leave the window.
+  document.addEventListener("click", (event) => {
+    const a = event.target.closest?.("a");
+    if (a && !a.target && !a.download) a.target = "_top";
+  });
+}
 
 // Dropped files go where chosen ones go.
 function drops(input, allowed) {

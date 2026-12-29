@@ -19,9 +19,13 @@ configMapGenerator:
     files:
       - lock/index.html
       - lock/unlock.html
+      - lock/replace.html
       - lock/common.js
+      - lock/buttons.js
+      - lock/theme.css
       - lock/lock.js
       - lock/unlock.js
+      - lock/replace.js
       - lock/lock.css
       - lock/qpdf.js
       - lock/qpdf.wasm.gz

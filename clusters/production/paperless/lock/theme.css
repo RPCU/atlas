@@ -1,0 +1,89 @@
+/* RPCU colours for Paperless itself (rpcu_owner adds this to its page). A colour
+   chosen in Paperless's settings still wins. */
+:root {
+  --pngx-primary: 219, 52%;
+  --pngx-primary-lightness: 34%;
+}
+/* Dark, chosen in the settings. Same values as the block below. */
+:root[data-bs-theme="dark"] body:not(.primary-light):not(.primary-dark) {
+  --pngx-primary: 199, 76%;
+  --pngx-primary-lightness: 58%;
+  --pngx-primary-text-contrast: hsl(222 50% 9%);
+  --bs-primary: hsl(199 76% 58%);
+  --bs-body-bg: hsl(222 44% 11%);
+  --bs-body-bg-rgb: 16, 23, 40;
+  --bs-light: hsl(222 40% 14%);
+  --bs-light-rgb: 21, 29, 50;
+  --bs-border-color: hsl(222 30% 26%);
+  --pngx-bg-alt: hsl(222 40% 16.5%);
+  --pngx-bg-alt2: hsl(222 38% 18%);
+  --pngx-bg-darker: hsl(222 46% 8%);
+  --rpcu-close: invert(1);
+}
+:root[data-bs-theme="dark"]
+  body:not(.primary-light):not(.primary-dark)
+  .navbar.bg-primary {
+  --pngx-primary: 219, 52%;
+  --pngx-primary-lightness: 26%;
+  --pngx-primary-text-contrast: hsl(215 35% 90%);
+  --bs-primary: hsl(219 52% 26%);
+}
+/* Dark, following the device (the default). */
+@media (prefers-color-scheme: dark) {
+  :root[data-bs-theme="auto"] body:not(.primary-light):not(.primary-dark) {
+    --pngx-primary: 199, 76%;
+    --pngx-primary-lightness: 58%;
+    --pngx-primary-text-contrast: hsl(222 50% 9%);
+    --bs-primary: hsl(199 76% 58%);
+    --bs-body-bg: hsl(222 44% 11%);
+    --bs-body-bg-rgb: 16, 23, 40;
+    --bs-light: hsl(222 40% 14%);
+    --bs-light-rgb: 21, 29, 50;
+    --bs-border-color: hsl(222 30% 26%);
+    --pngx-bg-alt: hsl(222 40% 16.5%);
+    --pngx-bg-alt2: hsl(222 38% 18%);
+    --pngx-bg-darker: hsl(222 46% 8%);
+    --rpcu-close: invert(1);
+  }
+  :root[data-bs-theme="auto"]
+    body:not(.primary-light):not(.primary-dark)
+    .navbar.bg-primary {
+    --pngx-primary: 219, 52%;
+    --pngx-primary-lightness: 26%;
+    --pngx-primary-text-contrast: hsl(215 35% 90%);
+    --bs-primary: hsl(219 52% 26%);
+  }
+}
+.rpcu-window {
+  width: min(460px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 8px;
+  background: var(--bs-body-bg);
+  color: var(--bs-body-color);
+}
+.rpcu-window::backdrop {
+  background: rgb(0 0 0 / 50%);
+}
+.rpcu-window > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--bs-border-color);
+}
+.rpcu-window h5 {
+  margin: 0;
+}
+.rpcu-window iframe {
+  display: block;
+  width: 100%;
+  height: 420px;
+  border: 0;
+}
+.rpcu-window .btn-close {
+  filter: var(--rpcu-close, none);
+}

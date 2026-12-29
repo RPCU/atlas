@@ -50,10 +50,11 @@
 	# https://<name>.paperless.production.rpcu.lan/lock/ (the instance's own
 	# HTTPRoute sends it here): locks a PDF in the browser, then sends it to that
 	# instance. `connect-src 'self'`: the page can talk to nobody else.
+	# `frame-ancestors 'self'`: that instance shows it in a window.
 	redir /lock /lock/ 302
 	handle_path /lock/* {
 		header Cache-Control no-cache
-		header Content-Security-Policy "default-src 'none'; connect-src 'self'; img-src 'self'; style-src 'self'; script-src 'self' 'wasm-unsafe-eval'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"
+		header Content-Security-Policy "default-src 'none'; connect-src 'self'; img-src 'self'; style-src 'self'; script-src 'self' 'wasm-unsafe-eval'; form-action 'none'; frame-ancestors 'self'; base-uri 'none'"
 		@lockimages path /logo.png /favicon.png
 		handle @lockimages {
 			root * /portal
