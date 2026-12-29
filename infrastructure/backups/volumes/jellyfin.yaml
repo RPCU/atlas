@@ -43,6 +43,10 @@ spec:
     storageClassName: csi-cinder-sc-delete
     cacheStorageClassName: csi-cinder-sc-delete
     cacheCapacity: 1Gi
+    # Skips the folders that hold a CACHEDIR.TAG file: `metadata/`, 3.7 of 4.3 GB,
+    # artwork that Jellyfin downloads again. The file is on the volume, not in Git.
+    exclude:
+      caches: true
     pruneIntervalDays: 7
     retain:
       daily: 7
