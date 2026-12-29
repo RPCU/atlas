@@ -309,11 +309,25 @@ await step("a dossier: search and every filter", async () => {
   });
   await go("/dashboard", "document.querySelector('.rpcu-dossier')");
   await open(".rpcu-dossier a", "#found button");
+  await shot("dossier-open");
+  ok(
+    (await run(
+      "document.querySelector('.rpcu-window').getBoundingClientRect().height",
+    )) < 480,
+  );
   await set("#tag", a, "change");
   await finds(CARD, "Fiche de paie");
   await set("#tag", b, "change");
   await finds("Fiche de paie");
+  await run(`${FRAME}.querySelector("details").toggleAttribute("open", true)`);
+  await sleep(300);
+  equal(
+    await run(`${FRAME}.getElementById("filters").textContent`),
+    "Filters (2)",
+  );
+  ok(await run(`${FRAME}.getElementById("to").checkVisibility()`));
   await shot("dossier-filters");
+  await run(`${FRAME}.querySelector("details").toggleAttribute("open", false)`);
   await press("#clear");
   await until(`${FRAME}.querySelectorAll('#found button').length > 2`);
   for (const [id, value] of Object.entries({ type, sender, path, field })) {
@@ -326,6 +340,20 @@ await step("a dossier: search and every filter", async () => {
   await set("#to", "2021-05-31", "change");
   await finds("Fiche de paie");
   await press("#clear");
+  // The list goes on by itself, page after page.
+  const total = (await call("/api/documents/?page_size=1")).count;
+  await run(`(() => {
+    const view = ${FRAME}.defaultView;
+    const real = view.fetch;
+    view.fetch = (path, ...more) =>
+      real(path.replace("page_size=10&", "page_size=1&"), ...more);
+  })()`);
+  await set("#to", "", "change");
+  await until(`(() => {
+    const list = ${FRAME}.getElementById("found");
+    list.scrollTop = list.scrollHeight;
+    return list.childElementCount === ${total};
+  })()`);
   // Words that are only in the paper, not in its title.
   await set("#search", "salary");
   await finds("Fiche de paie");
