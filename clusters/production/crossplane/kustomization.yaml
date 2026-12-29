@@ -13,6 +13,7 @@ resources:
   - providerConfig.yaml
   - oidc-jellyfin.yaml
   - oidc-radarr.yaml
+  - oidc-chaptarr.yaml
   - oidc-prowlarr.yaml
   - oidc-qbittorrent.yaml
   - oidc-sonarr.yaml

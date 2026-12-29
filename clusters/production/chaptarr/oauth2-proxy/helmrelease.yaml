@@ -1,0 +1,57 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: chaptarr-oauth2-proxy
+spec:
+  interval: 1h
+  chart:
+    spec:
+      chart: oauth2-proxy
+      version: 10.7.4
+      sourceRef:
+        kind: HelmRepository
+        name: chaptarr-oauth2-proxy
+  values:
+    config:
+      configFile: |-
+        email_domains = [ "*" ]
+        provider = "oidc"
+        user_id_claim = "sub"
+        provider_display_name = "ZITADEL"
+        pass_access_token = true
+        skip_provider_button = true
+        cookie_secure = true
+        upstreams = [
+          "http://chaptarr.media:8789"
+        ]
+        redirect_url = "https://chaptarr.production.rpcu.lan/oauth2/callback"
+        oidc_issuer_url = "https://rpcu-gabeck.eu1.zitadel.cloud"
+    extraEnv:
+      - name: OAUTH2_PROXY_CLIENT_ID
+        valueFrom:
+          secretKeyRef:
+            name: chaptarr-oidc
+            key: attribute.client_id
+      - name: OAUTH2_PROXY_CLIENT_SECRET
+        valueFrom:
+          secretKeyRef:
+            name: chaptarr-oidc
+            key: attribute.client_secret
+      - name: OAUTH2_PROXY_COOKIE_SECRET
+        valueFrom:
+          secretKeyRef:
+            name: chaptarr-oauth2-proxy-secrets
+            key: cookie-secret
+    resources:
+      # 72h Mimir (2026-09-28): ~6-9Mi, <1m CPU.
+      limits:
+        memory: 64Mi
+      requests:
+        cpu: 5m
+        memory: 16Mi
+    proxyVarsAsSecrets: false
+    replicaCount: 1
+    podDisruptionBudget:
+      enabled: false
+      minAvailable: 1
+    httpScheme: http

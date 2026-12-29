@@ -21,3 +21,4 @@ resources:
   - announce.yaml
   - party.yaml
   - jobs.yaml
+  - chaptarr.yaml
