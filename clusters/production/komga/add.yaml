@@ -41,6 +41,10 @@ spec:
             - name: http
               containerPort: 8080
           env:
+            # May change the details of books that are there. Komga user ids, comma
+            # separated (Komga API: /api/v2/users).
+            - name: EDITORS
+              value: 0SMCEC3Z937N3
             # Starting a scan needs a Komga admin.
             - name: KOMGA_EMAIL
               valueFrom:

@@ -2,7 +2,8 @@
 
 Standard library only. Who you are comes from Komga: the page's cookie is sent to
 Komga's own "who am I", and anyone signed in may upload. Files are checked,
-never replace one that exists, and appear in the library only when whole.
+never replace one that exists, and appear in the library only when whole. The
+accounts in EDITORS may also change the details of books that are there.
 """
 import base64, http.server, json, os, pathlib, queue, re, sys, threading, time, unicodedata
 import urllib.error, urllib.parse, urllib.request, uuid, zipfile
@@ -15,6 +16,7 @@ ROOT = pathlib.Path(os.environ.get("BOOKS", "/books"))
 PAGE = pathlib.Path(os.environ.get("PAGE", "/app"))
 KOMGA = os.environ.get("KOMGA_URL", "http://komga:25600")
 ADMIN = base64.b64encode(f'{os.environ["KOMGA_EMAIL"]}:{os.environ["KOMGA_PASSWORD"]}'.encode()).decode()
+EDITORS = set(os.environ.get("EDITORS", "").split(",")) - {""}
 MAX = 2 << 30  # one file
 SPARE = int(os.environ.get("SPARE", 500 << 30))  # left free: the films share this volume
 SINGLES = "Singles"  # the library's folder for books on their own
@@ -146,16 +148,18 @@ def has_cover(book):
         raise
 
 
-def fill(path, folder):
-    for _ in range(60):
-        if book := in_komga(path):
-            break
-        time.sleep(3)
-    if not book or book["media"]["status"] != "READY":
-        return {"found": ""}
-    time.sleep(3)  # Komga reads the details and the cover just after the pages
-    book = admin(f"v1/books/{book['id']}")
-    result = details.complete(book, "" if folder == SINGLES else folder, has_cover(book["id"]))
+def fill(path, book=None, replace=False):
+    if not book:  # just added
+        for _ in range(60):
+            if found := in_komga(path):
+                break
+            time.sleep(3)
+        if not found or found["media"]["status"] != "READY":
+            return {"found": ""}
+        time.sleep(3)  # Komga reads the details and the cover just after the pages
+        book = found["id"]
+    book, folder = admin(f"v1/books/{book}"), path.split("/")[0]
+    result = details.complete(book, "" if folder == SINGLES else folder, has_cover(book["id"]), replace)
     if not result:
         return {"found": ""}
     new, cover, found = result
@@ -176,9 +180,9 @@ looked = {}  # path -> what was found, for the page
 def filler():
     """One book after the other: kind to Open Library."""
     while True:
-        path, folder = jobs.get()
+        path, *how = jobs.get()
         try:
-            looked[path] = fill(path, folder)
+            looked[path] = fill(path, *how)
         except Exception as e:
             print("details failed:", path, type(e).__name__, e, flush=True)
             looked[path] = {"found": "", "failed": True}
@@ -247,7 +251,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_header("Content-Length", "0")
             return self.end_headers()
         if url.path == "/add/api/me":
-            return self.answer(lambda: self.user() and {"folders": folders()})
+            return self.answer(lambda: {"edit": self.user() in EDITORS, "folders": folders()})
+        if url.path == "/add/api/books":
+            return self.answer(self.books)
+        if url.path == "/add/api/details":
+            return self.answer(lambda: self.editor() and {"details": looked.get(query.get("path", ""))})
         if url.path == "/add/api/book":
             return self.answer(lambda: self.user() and self.book(query.get("path", "")))
         name = url.path.removeprefix("/add/")
@@ -261,17 +269,87 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return {}
         return {"id": b["id"], "ready": b["media"]["status"] == "READY", "title": b["metadata"]["title"], "details": looked.get(path)}
 
+    def editor(self):
+        if (who := self.user()) not in EDITORS:
+            raise Refused(403, "Your account can't change books.")
+        return who
+
+    def books(self):
+        """The books whose details can be looked up."""
+        self.editor()
+        found = [
+            {
+                "id": b["id"],
+                "path": b["url"].removeprefix("/books/"),
+                "title": b["metadata"]["title"],
+                "author": ", ".join(a["name"] for a in b["metadata"]["authors"] if a["role"] == "writer"),
+                "missing": [k for k in ("authors", "releaseDate", "summary") if not b["metadata"][k]],
+            }
+            for b in admin(f"v1/books?library_id={library()}&size=5000")["content"]
+            if not b["deleted"] and b["media"]["mediaProfile"] in ("EPUB", "PDF")
+        ]
+        return {"books": sorted(found, key=lambda b: b["title"].casefold())}
+
+    def update(self):
+        self.same_site()
+        if urllib.parse.urlsplit(self.path).path != "/add/api/details":
+            raise Refused(404, "Not found.")
+        who = self.editor()
+        size = int(self.headers.get("Content-Length") or 0)
+        if not 0 < size <= 4096:
+            raise Refused(400, "That is too long.")
+        try:
+            ask = json.loads(self.rfile.read(size))
+            book, title, author = (" ".join(str(ask[k]).split())[:300] for k in ("id", "title", "author"))
+        except (ValueError, KeyError, TypeError):
+            raise Refused(400, "That didn't arrive well. Try again.")
+        if not title:
+            raise Refused(400, "The book needs a title.")
+        if not re.fullmatch(r"[0-9A-Z]{8,20}", book):
+            raise Refused(404, "This book is gone.")
+        try:
+            b = admin(f"v1/books/{book}")
+        except urllib.error.HTTPError as e:
+            raise Refused(404, "This book is gone.") if e.code == 404 else e
+        if b["libraryId"] != library() or b["deleted"]:
+            raise Refused(404, "This book is gone.")
+        meta, new = b["metadata"], {}
+        writers = [a["name"] for a in meta["authors"] if a["role"] == "writer"]
+        if title != meta["title"]:
+            new |= {"title": title, "titleLock": True}
+        if author != ", ".join(writers):
+            names = [n.strip() for n in author.split(",") if n.strip()]
+            others = [a for a in meta["authors"] if a["role"] != "writer"]
+            new |= {"authors": [{"name": n, "role": "writer"} for n in names] + others, "authorsLock": bool(names)}
+        if new:
+            admin(f"v1/books/{book}/metadata", "PATCH", json.dumps(new).encode())
+        path = b["url"].removeprefix("/books/")
+        looked.pop(path, None)
+        try:
+            jobs.put_nowait((path, book, ask.get("replace") is True))
+        except queue.Full:
+            raise Refused(429, "Too many books at once. Try again in a moment.")
+        print("details asked by", who + ":", path, flush=True)
+        return {"path": path, "changed": bool(new)}
+
+    def do_POST(self):
+        self.close_connection = True
+        self.answer(self.update)
+
     def do_PUT(self):
         self.close_connection = True  # a refused upload leaves its body unread
         self.answer(self.upload)
+
+    def same_site(self):
+        # Another site can't set this header, nor make the browser claim this origin.
+        if self.headers.get("X-Add") != "1" or self.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin":
+            raise Refused(403, "Use the page to add books.")
 
     def upload(self):
         url = urllib.parse.urlsplit(self.path)
         if url.path != "/add/api/books":
             raise Refused(404, "Not found.")
-        # Another site can't set this header, nor make the browser claim this origin.
-        if self.headers.get("X-Add") != "1" or self.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin":
-            raise Refused(403, "Use the page to add books.")
+        self.same_site()
         who = self.user()
         query = dict(urllib.parse.parse_qsl(url.query))
         stem, _, ext = query.get("name", "").rpartition(".")
@@ -319,7 +397,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if look:
             looked.pop(path, None)
             try:
-                jobs.put_nowait((path, place.name))
+                jobs.put_nowait((path,))
             except queue.Full:
                 look = False
         return {"path": path, "folder": place.name, "look": look}

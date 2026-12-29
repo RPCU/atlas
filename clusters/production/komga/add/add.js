@@ -2,8 +2,8 @@ const $ = id => document.getElementById(id)
 const wait = ms => new Promise(r => setTimeout(r, ms))
 const lost = { error: 'Could not reach Komga. Check your connection and try again.' }
 
-const get = async path => {
-  const res = await fetch(path).catch(() => null)
+const get = async (path, options) => {
+  const res = await fetch(path, options).catch(() => null)
   return { status: res?.status ?? 0, ...(res ? await res.json().catch(() => lost) : lost) }
 }
 
@@ -36,6 +36,10 @@ function row(file) {
 // Komga reads the file after the upload: a big one takes a while.
 const names = { title: 'title', authors: 'author', releaseDate: 'year', summary: 'summary', cover: 'cover' }
 
+const outcome = d => d.failed ? 'Open Library did not answer: other details left as they are.'
+  : !d.found ? 'No sure match on Open Library: other details left as they are.'
+  : `${d.added.length ? `Added from Open Library: ${d.added.map(k => names[k]).join(', ')}.` : 'Open Library had nothing to add.'} Matched “${d.found}”.`
+
 async function follow(path, look, r) {
   let shown = false
   for (let i = 0; i < 40; i++) {
@@ -56,10 +60,8 @@ async function follow(path, look, r) {
     if (!look) return
     const d = b.details
     if (!d) continue
-    r.more.textContent = d.failed ? 'Open Library did not answer: details left as they are.'
-      : !d.found ? 'No sure match on Open Library: details left as they are.'
-      : `${d.added.length ? `Added from Open Library: ${d.added.map(k => names[k]).join(', ')}.` : 'It already had its details.'} Matched “${d.found}”.`
-    return
+    r.more.textContent = outcome(d)
+    return list()
   }
   if (shown) return r.more.remove()
   r.say('Added. Komga will show it when it has read it.', 'done')
@@ -83,6 +85,57 @@ function add(files) {
   }
 }
 
+// The books already there, for those who may change them.
+function describe(li, b) {
+  li.dataset.find = `${b.title} ${b.author}`.toLowerCase()
+  li.querySelector('b').textContent = b.title
+  li.querySelector('small').textContent = [b.author || 'No author', b.missing.length && `missing: ${b.missing.map(k => names[k]).join(', ')}`].filter(Boolean).join(' · ')
+}
+
+async function update(e, li, b) {
+  e.preventDefault()
+  const form = e.target, say = form.querySelector('[role=status]'), button = form.querySelector('button')
+  button.disabled = true
+  say.textContent = 'Saving…'
+  const a = await get('/add/api/details', { method: 'POST', headers: { 'X-Add': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ id: b.id, title: form.title.value, author: form.author.value, replace: form.replace.checked }) })
+  let text = a.error ?? 'Saved. Still looking for the rest.'
+  if (a.path) {
+    say.textContent = 'Saved. Looking for the rest…'
+    for (let i = 0; i < 40; i++) {
+      await wait(2000)
+      const { details } = await get(`/add/api/details?${new URLSearchParams({ path: a.path })}`)
+      if (!details) continue
+      text = `${a.changed ? 'Saved. ' : ''}${outcome(details)}`
+      break
+    }
+    const now = (await get('/add/api/books')).books?.find(x => x.id === b.id)
+    if (now) { describe(li, now); form.title.value = now.title; form.author.value = now.author; form.replace.checked = false }
+  }
+  say.textContent = text
+  button.disabled = false
+}
+
+const shown = new Set()
+async function list() {
+  if (!me.edit) return
+  const { books = [] } = await get('/add/api/books')
+  for (const b of books) {
+    if (shown.has(b.id)) continue // may be open, being changed
+    shown.add(b.id)
+    const li = $('book').content.cloneNode(true).querySelector('li'), form = li.querySelector('form')
+    describe(li, b)
+    form.title.value = b.title
+    form.author.value = b.author
+    form.addEventListener('submit', e => update(e, li, b))
+    $('books').append(li)
+  }
+  $('there').hidden = !shown.size
+}
+$('filter').addEventListener('input', e => {
+  const words = e.target.value.toLowerCase().split(/\s+/)
+  for (const li of $('books').children) li.hidden = !words.every(w => li.dataset.find.includes(w))
+})
+
 addEventListener('beforeunload', e => { if (sending) e.preventDefault() })
 $('form').addEventListener('submit', e => e.preventDefault())
 $('files').addEventListener('change', e => { add([...e.target.files]); e.target.value = '' })
@@ -100,6 +153,7 @@ if (me.folders) {
   $('note').hidden = true
   $('form').hidden = false
   $('folders').append(...me.folders.map(f => new Option(f, f)))
+  list()
 } else {
   $('note').textContent = me.error
   if (me.status === 401) {
