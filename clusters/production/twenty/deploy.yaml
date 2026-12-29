@@ -23,6 +23,20 @@ spec:
       enableServiceLinks: false
       automountServiceAccountToken: false
       terminationGracePeriodSeconds: 120
+      # Away from the other two big apps: together they filled the 8 GB worker, which
+      # then read its programs from disk all day. A preference: never blocks a start.
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                namespaces: ["media"]
+                labelSelector:
+                  matchExpressions:
+                    - key: app
+                      operator: In
+                      values: ["jellyfin", "komga"]
       securityContext:
         runAsUser: 1000
         runAsGroup: 1000
