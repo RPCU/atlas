@@ -1,5 +1,6 @@
-# Komga: comic/manga reading server (web reader, OPDS, Tachiyomi/Mihon).
-# Reads the library Omnibus manages (media:/manga/library), read-only.
+# Komga: reading server for manga and books (web reader, OPDS, Tachiyomi/Mihon).
+# Reads the library Omnibus manages (media:/manga/library) and EPUBs added by hand
+# (media:/books), both read-only.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -128,6 +129,10 @@ spec:
             - name: media
               mountPath: /data
               subPath: manga/library
+              readOnly: true
+            - name: media
+              mountPath: /books
+              subPath: books
               readOnly: true
             - name: branding-web
               mountPath: /branding
