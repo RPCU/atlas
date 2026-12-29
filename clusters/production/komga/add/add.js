@@ -7,10 +7,10 @@ const get = async (path, options) => {
   return { status: res?.status ?? 0, ...(res ? await res.json().catch(() => lost) : lost) }
 }
 
-function send(file, folder, progress) {
+function send(file, folder, library, progress) {
   return new Promise(done => {
     const x = new XMLHttpRequest()
-    x.open('PUT', `/add/api/books?${new URLSearchParams({ name: file.name, folder })}`)
+    x.open('PUT', `/add/api/books?${new URLSearchParams({ name: file.name, folder, library })}`)
     x.setRequestHeader('X-Add', '1')
     x.setRequestHeader('Content-Type', 'application/octet-stream')
     x.responseType = 'json'
@@ -69,15 +69,20 @@ async function follow(path, look, r) {
 
 let last = Promise.resolve(), sending = 0
 function add(files) {
-  const folder = $('folder').value
+  const library = $('form').library.value, folder = library === 'books' ? $('folder').value : ''
   for (const file of files) {
     const r = row(file)
     sending++
     // One after the other: the order stays, and one slow line isn't shared.
     last = last.then(async () => {
       r.say('Sending…')
-      const a = await send(file, folder, p => { r.bar.value = p; if (p === 1) r.say('Checking…') })
+      const a = await send(file, folder, library, p => { r.bar.value = p; if (p === 1) r.say('Checking…') })
       sending--
+      if (a.manga) {
+        r.say('Sent to Omnibus.', 'done')
+        r.more.textContent = 'It files it into Manga within 15 minutes, or keeps it under Unmatched for an admin.'
+        return r.li.append(r.more)
+      }
       if (!a.path) return r.say(a.error ?? lost.error, 'bad')
       r.say(`Added to ${a.folder}. Komga is reading it…`, 'done')
       follow(a.path, a.look, r)
@@ -153,6 +158,14 @@ if (me.folders) {
   $('note').hidden = true
   $('form').hidden = false
   $('folders').append(...me.folders.map(f => new Option(f, f)))
+  $('where').hidden = !me.manga
+  $('where').addEventListener('change', () => {
+    const manga = $('form').library.value === 'manga'
+    $('bookonly').hidden = manga
+    $('mangahint').hidden = !manga
+    $('files').accept = manga ? '.cbz,.zip,.cbr,.rar,.epub' : '.epub,.pdf,.cbz,.zip,.cbr,.rar'
+    $('kinds').textContent = manga ? 'CBZ, CBR or EPUB, up to 2 GB each' : 'EPUB, PDF, CBZ or CBR, up to 2 GB each'
+  })
   list()
 } else {
   $('note').textContent = me.error

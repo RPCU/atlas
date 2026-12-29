@@ -43,6 +43,8 @@ spec:
           env:
             # May change the details of books that are there, besides Komga's admins.
             # Komga user ids, comma separated (Komga API: /api/v2/users).
+            - name: MANGA
+              value: /manga
             - name: EDITORS
               value: 0SMCEC3Z937N3
             # Starting a scan needs a Komga admin.
@@ -79,6 +81,11 @@ spec:
             - name: media
               mountPath: /books
               subPath: books
+            # Omnibus' watched folder, on the same volume as its library: it moves
+            # each file to its series (or to Unmatched, for an admin to match).
+            - name: media
+              mountPath: /manga
+              subPath: manga/watched
       volumes:
         - name: app
           configMap:
