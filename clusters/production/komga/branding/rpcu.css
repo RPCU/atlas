@@ -27,3 +27,8 @@
    accounts still work (API, OPDS readers, apps). Nothing is hidden while the Zitadel
    button is missing. Break-glass: open /login?local */
 html:not([data-local-login]) form:has(.mdi-zitadel) > div:not(.row) { display: none; }
+
+/* Link to the page that adds books (add-books.js) */
+#add-books { position: fixed; right: 20px; bottom: 20px; z-index: 5; padding: 11px 18px; border-radius: 999px; background: #43b2e5; color: #0b1222; font: 600 15px/1.3 system-ui, sans-serif; text-decoration: none; box-shadow: 0 4px 14px #0006; }
+#add-books[hidden] { display: none; }
+#add-books:focus-visible { outline: 3px solid #9e95e4; outline-offset: 2px; }

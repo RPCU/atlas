@@ -35,12 +35,15 @@ try:
         raise ValueError("unexpected index.html")
     css = (src / "rpcu.css").read_bytes()
     link = f"/css/rpcu.css?v={hashlib.sha256(css).hexdigest()[:12]}"
-    index = index.replace("</head>", f'<link href="{link}" rel="stylesheet">{LOCAL_LOGIN}</head>')
+    js = (src / "add-books.js").read_bytes()
+    script = f'<script type="module" src="/js/add-books.js?v={hashlib.sha256(js).hexdigest()[:12]}"></script>'
+    index = index.replace("</head>", f'<link href="{link}" rel="stylesheet">{LOCAL_LOGIN}{script}</head>')
     manifest.update(name="RPCU Komga", background_color="#101728", theme_color="#101728")
 
-    for d in ("css", "img"):
+    for d in ("css", "img", "js"):
         (pub / d).mkdir(parents=True, exist_ok=True)
     (pub / "css/rpcu.css").write_bytes(css)
+    (pub / "js/add-books.js").write_bytes(js)
     (pub / "manifest.json").write_text(json.dumps(manifest))
     for name, targets in IMAGES.items():
         for t in targets:

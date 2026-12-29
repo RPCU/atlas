@@ -1,0 +1,270 @@
+"""Drop books into Komga's Books library: komga.rpcu.io/add/
+
+Standard library only. Who you are comes from Komga: the page's cookie is sent to
+Komga's own "who am I", and only the accounts in ADD_USERS may upload. Files are
+checked, never replace one that exists, and appear in the library only when whole.
+"""
+import base64, http.server, json, os, pathlib, re, threading, time, unicodedata
+import urllib.error, urllib.parse, urllib.request, uuid, zipfile
+import xml.etree.ElementTree as ET
+
+ROOT = pathlib.Path(os.environ.get("BOOKS", "/books"))
+PAGE = pathlib.Path(os.environ.get("PAGE", "/app"))
+KOMGA = os.environ.get("KOMGA_URL", "http://komga:25600")
+USERS = set(os.environ["ADD_USERS"].split(","))
+ADMIN = base64.b64encode(f'{os.environ["KOMGA_EMAIL"]}:{os.environ["KOMGA_PASSWORD"]}'.encode()).decode()
+MAX = 2 << 30  # one file
+SPARE = int(os.environ.get("SPARE", 20 << 30))  # left free on the volume
+SINGLES = "Singles"  # the library's folder for books on their own
+KINDS = {"epub": "epub", "pdf": "pdf", "cbz": "cbz", "zip": "cbz", "cbr": "cbr", "rar": "cbr"}
+FILES = {"": ("index.html", "text/html"), "add.css": ("add.css", "text/css"), "add.js": ("add.js", "text/javascript")}
+uploads = threading.BoundedSemaphore(3)
+
+
+class Refused(Exception):
+    def __init__(self, status, text):
+        super().__init__(text)
+        self.status = status
+
+
+def komga(path, headers, method="GET"):
+    req = urllib.request.Request(f"{KOMGA}/api/{path}", method=method, headers=headers)
+    with urllib.request.urlopen(req, timeout=15) as r:
+        body = r.read()
+    return json.loads(body) if body else None
+
+
+def admin(path, method="GET"):
+    return komga(path, {"Authorization": f"Basic {ADMIN}"}, method)
+
+
+def clean(name, limit=180):
+    """One safe file or folder name: no path, control or reserved characters."""
+    name = unicodedata.normalize("NFC", name)
+    name = "".join(" " if c in '<>:"|?*/\\' else c for c in name if unicodedata.category(c)[0] != "C")
+    name = " ".join(name.split()).strip(". ")
+    return name.encode()[:limit].decode(errors="ignore").strip(". ")
+
+
+def small(z, name):
+    with z.open(name) as f:
+        data = f.read((1 << 20) + 1)
+    if len(data) > 1 << 20:
+        raise ValueError("too big")
+    return data
+
+
+def author(z):
+    """The author an EPUB names, or nothing."""
+    try:
+        docs = [small(z, "META-INF/container.xml")]
+        path = next(e.get("full-path") for e in ET.fromstring(docs[0]).iter() if e.tag.endswith("}rootfile"))
+        opf = small(z, path)
+        if b"<!ENTITY" in opf:
+            return ""
+        name = next((e.text or "" for e in ET.fromstring(opf).iter() if e.tag.endswith("}creator")), "")
+        parts = [p.strip() for p in name.split(",")]
+        return clean(" ".join(reversed(parts)) if len(parts) == 2 else name, 120)
+    except Exception:
+        return ""
+
+
+def check(path, kind):
+    """Refuses what Komga could not open. Gives the author, if the file has one."""
+    with open(path, "rb") as f:
+        head = f.read(1024)
+    if kind == "pdf" and b"%PDF-" in head:
+        return ""
+    if kind == "cbr" and head.startswith(b"Rar!\x1a\x07"):
+        return ""
+    if kind in ("epub", "cbz") and zipfile.is_zipfile(path):
+        with zipfile.ZipFile(path) as z:
+            names = z.namelist()
+            if kind == "cbz" and any(re.search(r"\.(jpe?g|png|webp|gif|avif|jxl)$", n, re.I) for n in names):
+                return ""
+            if kind == "epub" and "META-INF/container.xml" in names:
+                locks = [n for n in ("META-INF/rights.xml", "META-INF/sinf.xml", "META-INF/license.lcpl") if n in names]
+                if locks:
+                    raise Refused(422, "This book is copy-protected (DRM). Komga can't open it.")
+                return author(z)
+    raise Refused(422, f"This isn't a working {kind.upper()} file.")
+
+
+def folder(name):
+    """An existing folder of that name whatever its case, else a new one."""
+    for d in ROOT.iterdir():
+        if d.name.casefold() == name.casefold() and d.is_dir() and not d.is_symlink():
+            return d
+    d = ROOT / name
+    d.mkdir(exist_ok=True)
+    if d.is_symlink():
+        raise Refused(400, "That folder can't be used.")
+    return d
+
+
+def folders():
+    return sorted((d.name for d in ROOT.iterdir() if d.is_dir() and not d.name.startswith(".")), key=str.casefold)
+
+
+def library():
+    return next(l["id"] for l in admin("v1/libraries") if l["root"].rstrip("/") == "/books")
+
+
+wanted = threading.Event()
+
+
+def scanner():
+    """One scan for books that arrive together."""
+    while True:
+        wanted.wait()
+        time.sleep(3)
+        wanted.clear()
+        try:
+            admin(f"v1/libraries/{library()}/scan", "POST")
+        except Exception as e:
+            print("scan failed:", e, flush=True)
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    timeout = 120
+    server_version = "add"
+    sys_version = ""
+
+    def log_message(self, *a):
+        pass
+
+    def send(self, status, body, kind="application/json"):
+        if not isinstance(body, bytes):
+            body = json.dumps(body).encode()
+        self.send_response(status)
+        for k, v in {
+            "Content-Type": f"{kind}; charset=utf-8",
+            "Content-Length": str(len(body)),
+            "Cache-Control": "no-store" if kind == "application/json" else "no-cache",
+            "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
+            "X-Content-Type-Options": "nosniff",
+            "Referrer-Policy": "no-referrer",
+        }.items():
+            self.send_header(k, v)
+        if self.close_connection:
+            self.send_header("Connection", "close")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def user(self):
+        """Asked again for every request: signing out of Komga counts at once."""
+        cookie = self.headers.get("Cookie")
+        if not cookie:
+            raise Refused(401, "Sign in to Komga first.")
+        try:
+            me = komga("v2/users/me", {"Cookie": cookie})
+        except urllib.error.HTTPError as e:
+            if e.code in (401, 403):
+                raise Refused(401, "Sign in to Komga first.")
+            raise
+        if me["id"] not in USERS:
+            raise Refused(403, "Your account can't add books. Ask the person who runs this Komga.")
+        return me["id"]
+
+    def answer(self, work):
+        try:
+            self.send(200, work())
+        except Refused as e:
+            self.send(e.status, {"error": str(e)})
+        except (ConnectionError, TimeoutError):
+            self.close_connection = True
+        except Exception as e:
+            print("error:", type(e).__name__, e, flush=True)
+            self.send(502, {"error": "Something went wrong. Try again."})
+
+    def do_GET(self):
+        url = urllib.parse.urlsplit(self.path)
+        query = dict(urllib.parse.parse_qsl(url.query))
+        if url.path == "/healthz":
+            return self.send(200, {})
+        if url.path == "/add":
+            self.send_response(302)
+            self.send_header("Location", "/add/")
+            self.send_header("Content-Length", "0")
+            return self.end_headers()
+        if url.path == "/add/api/me":
+            return self.answer(lambda: self.user() and {"folders": folders()})
+        if url.path == "/add/api/book":
+            return self.answer(lambda: self.user() and self.book(query.get("path", "")))
+        name = url.path.removeprefix("/add/")
+        if url.path.startswith("/add/") and name in FILES:
+            file, kind = FILES[name]
+            return self.send(200, (PAGE / file).read_bytes(), kind)
+        self.send(404, {"error": "Not found."})
+
+    def book(self, path):
+        """What Komga made of an added file, once it has read it."""
+        for b in admin(f"v1/books?library_id={library()}&sort=createdDate,desc&size=100")["content"]:
+            if b["url"] == f"/books/{path}" and not b["deleted"] and b["media"]["status"] not in ("UNKNOWN", "OUTDATED"):
+                return {"id": b["id"], "ready": b["media"]["status"] == "READY", "title": b["metadata"]["title"]}
+        return {}
+
+    def do_PUT(self):
+        self.close_connection = True  # a refused upload leaves its body unread
+        self.answer(self.upload)
+
+    def upload(self):
+        url = urllib.parse.urlsplit(self.path)
+        if url.path != "/add/api/books":
+            raise Refused(404, "Not found.")
+        # Another site can't set this header, nor make the browser claim this origin.
+        if self.headers.get("X-Add") != "1" or self.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin":
+            raise Refused(403, "Use the page to add books.")
+        who = self.user()
+        query = dict(urllib.parse.parse_qsl(url.query))
+        stem, _, ext = query.get("name", "").rpartition(".")
+        kind, stem = KINDS.get(ext.lower()), clean(stem)
+        if not kind:
+            hint = " Komga can't open Kindle files." if ext.lower() in ("mobi", "azw", "azw3", "kfx") else ""
+            raise Refused(415, f"Only EPUB, PDF, CBZ and CBR.{hint}")
+        if not stem:
+            raise Refused(400, "This file needs a name.")
+        size = int(self.headers.get("Content-Length") or 0)
+        if size <= 0:
+            raise Refused(411, "This file is empty.")
+        if size > MAX:
+            raise Refused(413, "This file is over 2 GB.")
+        disk = os.statvfs(ROOT)
+        if disk.f_bavail * disk.f_frsize < size + SPARE:
+            raise Refused(507, "Not enough space left for this file.")
+        if not uploads.acquire(blocking=False):
+            raise Refused(429, "Too many uploads at once. Try again in a moment.")
+        part = ROOT / f".{uuid.uuid4().hex}.part"  # not a book to Komga or Chaptarr
+        try:
+            with open(part, "xb") as f:
+                left = size
+                while left:
+                    data = self.rfile.read(min(left, 1 << 20))
+                    if not data:
+                        raise ConnectionError
+                    f.write(data)
+                    left -= len(data)
+            found = check(part, kind)
+            place = folder(clean(query.get("folder", ""), 120) or found or SINGLES)
+            book = place / f"{stem}.{kind}"
+            try:
+                os.link(part, book)  # fails if the name is taken: never replaces a book
+            except FileExistsError:
+                raise Refused(409, f"“{book.name}” is already in {place.name}.")
+        finally:
+            part.unlink(missing_ok=True)
+            uploads.release()
+        wanted.set()
+        path = str(book.relative_to(ROOT))
+        print("added by", who + ":", path, size, flush=True)
+        return {"path": path, "folder": place.name}
+
+
+if __name__ == "__main__":
+    os.umask(0o002)
+    for old in ROOT.glob(".*.part"):  # left by a restart
+        if re.fullmatch(r"\.[0-9a-f]{32}\.part", old.name):
+            old.unlink(missing_ok=True)
+    threading.Thread(target=scanner, daemon=True).start()
+    http.server.ThreadingHTTPServer(("", int(os.environ.get("PORT", 8080))), Handler).serve_forever()

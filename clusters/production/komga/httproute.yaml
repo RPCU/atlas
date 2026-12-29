@@ -27,6 +27,17 @@ spec:
               type: ReplaceFullPath
               replaceFullPath: /
             statusCode: 302
+    # The page that adds books (add.yaml).
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /add
+      backendRefs:
+        - name: komga-add
+          port: 8080
+      timeouts:
+        request: 3600s
+        backendRequest: 3600s
     - matches:
         - path:
             type: PathPrefix
