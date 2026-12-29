@@ -37,12 +37,12 @@ spec:
             capabilities:
               drop: ["ALL"]
           resources:
-            # ~110Mi idle; adding an author with 2900 editions took 660Mi.
+            # ~110Mi at start; 940Mi after adding a few authors (2026-12-29).
             requests:
-              memory: 208Mi
+              memory: 512Mi
               cpu: 10m
             limits:
-              memory: 1Gi
+              memory: 2Gi
           ports:
             - name: chaptarr
               containerPort: 8789
