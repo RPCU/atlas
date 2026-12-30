@@ -14,9 +14,8 @@ metadata:
   name: offsite-copy
   namespace: backups-offsite
 spec:
-  # Paused until the Google Drive token is in Vault (secrets.yaml); then add
-  # `offsite-copy` to argus' BackupDatabaseMissed alert.
-  suspend: true
+  # Clear of Paperless' 6-hourly backup (:39 past 0, 6, 12, 18 UTC): a backup
+  # landing during the copy fails its check, and the retry then passes.
   schedule: "0 8 * * *"
   timeZone: Etc/UTC
   concurrencyPolicy: Forbid
