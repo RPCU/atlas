@@ -35,8 +35,15 @@
   branchConcurrentLimit: 0,
 
   // Keep the dependency dashboard issue so nothing is silently missed.
-  dependencyDashboard: true,
-  dependencyDashboardTitle: "Renovate Dependency Dashboard",
+  dependencyDashboard: {
+    enabled: true,
+    title: "Renovate Dependency Dashboard",
+  },
+
+  // config:recommended skips test/ folders. Paperless' test pod
+  // (infrastructure/paperless/test/pod.yaml) must run the images the RGD runs,
+  // so it is updated with them.
+  ignorePaths: ["**/node_modules/**"],
 
   // ---------------------------------------------------------------------------
   // Built-in managers
@@ -170,6 +177,16 @@
       matchDatasources: ["docker"],
       matchPackageNames: ["docker.io/jellyfin/jellyfin"],
       versioning: "regex:^(?<major>\\d{1,3})\\.(?<minor>\\d+)(\\.(?<patch>\\d+))?$",
+    },
+
+    // Don't Starve Together: tags are public-<game build> (public-770015);
+    // docker versioning reads none of them, so no update ever showed up. The
+    // build is read as a patch number: builds jump by thousands, over the
+    // 500 a major version may jump (maxMajorIncrement).
+    {
+      matchDatasources: ["docker"],
+      matchPackageNames: ["docker.io/superjump22/dontstarvetogether"],
+      versioning: "regex:^public-(?<patch>\\d+)$",
     },
 
     // Our jellysweep fork (github.com/RPCU/jellysweep): tags are
