@@ -28,7 +28,8 @@
   // morning so update PRs surface every day (Europe/Paris).
   schedule: ["before 7am"], // every day, early morning
 
-  // Production GitOps: a human reviews and merges every change.
+  // Production GitOps: a human reviews and merges every change, except the
+  // small apps' patch/minor updates (packageRules below).
   automerge: false,
   prHourlyLimit: 0,
   prConcurrentLimit: 0,
@@ -195,6 +196,41 @@
       matchDatasources: ["docker"],
       matchPackageNames: ["zot.rpcu.io/public/jellysweep"],
       enabled: false,
+    },
+
+    // Small apps merge their own patch/minor updates (user's choice, 2026-12-30):
+    // nothing of ours hooks into them and they hold no important data, so a bad
+    // update costs a restart at worst. Only once a release is 3 days old, so a
+    // broken one is pulled before we take it. Majors still wait for a human.
+    // Left out on purpose: Jellyfin (Party plugin), Twenty (zitadel/login.js),
+    // Omnibus, Komga, Seerr (our sidecars, branding, fork), Dawarich, AirTrail,
+    // SparkyFitness (startup branding + database), Paperless, Vaultwarden,
+    // Actual (data), Glance (CSS tied to its markup), shared base images
+    // (Postgres, Redis, Caddy, nginx, busybox, python, restic) and every chart.
+    // No CI checks exist (ignoreTests); Renovate merges itself, as the repo has
+    // no GitHub auto-merge (platformAutomerge: false).
+    {
+      matchDatasources: ["docker"],
+      matchPackageNames: [
+        "/^ghcr\\.io/linuxserver/(radarr|sonarr|bazarr|prowlarr)$/",
+        "ghcr.io/thephaseless/byparr",
+        "docker.io/chaptarr/chaptarr",
+        "binhex/arch-qbittorrentvpn",
+        "cyfershepard/jellystat",
+        "thijsvanloef/palworld-server-docker",
+        "docker.io/banhcanh/palworld-exporter",
+        "docker.io/superjump22/dontstarvetogether",
+        "ghcr.io/playit-cloud/playit-agent",
+      ],
+      matchUpdateTypes: ["patch", "minor", "digest", "pin", "pinDigest"],
+      automerge: true,
+      automergeType: "pr",
+      platformAutomerge: false,
+      ignoreTests: true,
+      minimumReleaseAge: "3 days",
+      // Some registries give no release date: don't hold those forever.
+      minimumReleaseAgeBehaviour: "timestamp-optional",
+      addLabels: ["automerge"],
     },
 
     // Pin all remaining container image digests so an updated tag is
