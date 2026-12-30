@@ -1,0 +1,117 @@
+# Second copy of every backup: Garage's bucket (sunraku) to the user's Google
+# Drive, daily after the last backup of the night (06:09 UTC). Restic encrypted
+# the data before it left the cluster: Google only stores encrypted packs.
+# Restoring from Drive: download rpcu-backups/current/<repo> (Drive's web page
+# or rclone), then `restic -r <folder>` with the same restic password. Docs:
+# aletheia backups/google-drive.md.
+#
+# A file Garage deleted (restic prunes) moves to deleted/<date> on Drive and is
+# kept 30 days, so a wiped or damaged Garage can't take the copy with it.
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: offsite-copy
+  namespace: backups-offsite
+spec:
+  # Paused until the Google Drive token is in Vault (secrets.yaml); then add
+  # `offsite-copy` to argus' BackupDatabaseMissed alert.
+  suspend: true
+  schedule: "0 8 * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 10800
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            runAsGroup: 65534
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: rclone
+              image: rclone/rclone:1.76.1
+              command: ["/bin/sh", "-euc"]
+              args:
+                - |
+                  from=garage:rpcu-backups
+                  to=gdrive:rpcu-backups
+                  # Garage nearly empty next to the copy: something is wrong
+                  # there. Stop rather than move the copy aside.
+                  have=$(rclone size --json "$from" | sed 's/.*"count":\([0-9]*\).*/\1/')
+                  kept=$(rclone size --json "$to/current" 2>/dev/null | sed 's/.*"count":\([0-9]*\).*/\1/' || echo 0)
+                  if [ "$((have * 2))" -lt "${kept:-0}" ]; then
+                    echo "Garage has $have files, the copy $kept: not copying. Check Garage on sunraku." >&2
+                    exit 1
+                  fi
+                  rclone sync "$from" "$to/current" --backup-dir "$to/deleted/$(date -u +%F)" \
+                    --fast-list --checkers 8 --transfers 4 --drive-stop-on-upload-limit \
+                    --stats 5m --stats-one-line --stats-log-level NOTICE
+                  # Same files and sizes, and same hashes where both sides have one.
+                  rclone check "$from" "$to/current" --one-way --fast-list
+                  cutoff=$(date -u -d "@$(( $(date +%s) - 30 * 86400 ))" +%Y%m%d)
+                  for d in $(rclone lsf --dirs-only "$to/deleted" 2>/dev/null); do
+                    d=${d%/}
+                    case "$d" in [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) ;; *) continue ;; esac
+                    if [ "$(echo "$d" | tr -d -)" -lt "$cutoff" ]; then rclone purge "$to/deleted/$d"; fi
+                  done
+                  rclone about "$to" 2>/dev/null || true
+              env:
+                - name: HOME
+                  value: /tmp
+                - name: RCLONE_CONFIG_GARAGE_TYPE
+                  value: s3
+                - name: RCLONE_CONFIG_GARAGE_PROVIDER
+                  value: Other
+                - name: RCLONE_CONFIG_GARAGE_ENDPOINT
+                  value: https://garage.rpcu.io:3943
+                - name: RCLONE_CONFIG_GARAGE_REGION
+                  value: garage
+                - name: RCLONE_CA_CERT
+                  value: /garage/ca.crt
+                - name: RCLONE_CONFIG_GDRIVE_TYPE
+                  value: drive
+                # Only the files rclone made: the token can't read the rest
+                # of the Drive.
+                - name: RCLONE_CONFIG_GDRIVE_SCOPE
+                  value: drive.file
+              envFrom:
+                - secretRef:
+                    name: offsite-garage
+                - secretRef:
+                    name: offsite-gdrive
+              resources:
+                requests:
+                  cpu: 20m
+                  memory: 128Mi
+                limits:
+                  memory: 512Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: garage-ca
+                  mountPath: /garage
+                  readOnly: true
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: garage-ca
+              secret:
+                secretName: offsite-garage
+                items:
+                  - key: ca.crt
+                    path: ca.crt
+            - name: tmp
+              emptyDir:
+                sizeLimit: 256Mi

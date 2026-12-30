@@ -1,3 +1,4 @@
 resources:
   - volumes
   - postgres
+  - offsite
