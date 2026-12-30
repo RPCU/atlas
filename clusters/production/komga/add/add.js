@@ -91,10 +91,15 @@ function add(files) {
 }
 
 // The books already there, for those who may change them.
+// Lower case, without accents: "lievre" finds "Lièvre".
+const plain = t => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+
 function describe(li, b) {
-  li.dataset.find = `${b.title} ${b.author}`.toLowerCase()
+  // The path too: a book without an author is often in a folder named after them.
+  li.dataset.find = plain(`${b.title} ${b.author} ${b.path}`)
   li.querySelector('b').textContent = b.title
-  li.querySelector('small').textContent = [b.author || 'No author', b.missing.length && `missing: ${b.missing.map(k => names[k]).join(', ')}`].filter(Boolean).join(' · ')
+  const folder = b.path.includes('/') ? b.path.slice(0, b.path.lastIndexOf('/')) : ''
+  li.querySelector('small').textContent = [b.author || `No author${folder ? ` (folder ${folder})` : ''}`, b.missing.length && `missing: ${b.missing.map(k => names[k]).join(', ')}`].filter(Boolean).join(' · ')
 }
 
 async function update(e, li, b) {
@@ -137,7 +142,7 @@ async function list() {
   $('there').hidden = !shown.size
 }
 $('filter').addEventListener('input', e => {
-  const words = e.target.value.toLowerCase().split(/\s+/)
+  const words = plain(e.target.value).split(/\s+/)
   for (const li of $('books').children) li.hidden = !words.every(w => li.dataset.find.includes(w))
 })
 
