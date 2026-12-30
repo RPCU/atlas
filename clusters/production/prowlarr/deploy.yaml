@@ -79,6 +79,11 @@ spec:
           env:
             - name: LOG_LEVEL
               value: 'info'
+            # One browser at a time: the 2026-12-28 build starts one per request
+            # with no limit by default, and two at once were OOM-killed at 896Mi.
+            # Further requests wait for it (Prowlarr's timeout is 180s).
+            - name: MAX_CONCURRENT_BROWSERS
+              value: '1'
           resources:
             requests:
               # 72h Mimir (2026-09-28): mem p95 163Mi / max 439Mi, CPU p95 1m
