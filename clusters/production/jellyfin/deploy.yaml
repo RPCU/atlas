@@ -28,7 +28,7 @@ spec:
         # RPCU Party's plugin, from github.com/RPCU/party (jellyfin-bridge/).
         # Built for one Jellyfin version: bump it with the image below.
         - name: party-bridge
-          image: zot.rpcu.io/public/party-bridge:dd8d8e04
+          image: zot.rpcu.io/public/party-bridge:b868cf2c
           command:
             - sh
             - -c
@@ -98,8 +98,11 @@ spec:
             # 618Mi / max 960Mi, CPU p95 8m / max 1.4 cores. CPU request stays
             # above p95 so transcodes keep a fair cpu.weight when the node is
             # contended.
+            # 2026-12-30: two 4K HDR conversions at once (a TV and a browser)
+            # got it killed by the node, then 96% reserved, at 84% use: the
+            # request now holds room for them, on a node that has it.
             requests:
-              memory: 640Mi
+              memory: 2Gi
               cpu: 100m
               # TODO: Adapt GPU
               # gpu.intel.com/i915: 1
