@@ -75,8 +75,10 @@ spec:
                   value: https://garage.rpcu.io:3943
                 - name: RCLONE_CONFIG_GARAGE_REGION
                   value: garage
+                # Garage's self-signed CA, plus the usual ones for Google: a
+                # single file would replace the trusted list for every server.
                 - name: RCLONE_CA_CERT
-                  value: /garage/ca.crt
+                  value: /etc/ssl/certs/ca-certificates.crt,/garage/ca.crt
                 - name: RCLONE_CONFIG_GDRIVE_TYPE
                   value: drive
                 # Only the files rclone made: the token can't read the rest
