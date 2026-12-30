@@ -4,6 +4,8 @@ Standard library only. Who you are comes from Komga: the page's cookie is sent t
 Komga's own "who am I", and anyone signed in may upload. Files are checked,
 never replace one that exists, and appear in the library only when whole. Komga's
 admins and the accounts in EDITORS may also change the details of books there.
+POST /scan asks for a scan of the library: Chaptarr's webhook calls it after an
+import. The public route only sends /add here, so it answers inside the cluster.
 """
 import base64, http.server, json, os, pathlib, queue, re, sys, threading, time, unicodedata
 import urllib.error, urllib.parse, urllib.request, uuid, zipfile
@@ -345,6 +347,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self):
         self.close_connection = True
+        if urllib.parse.urlsplit(self.path).path == "/scan":
+            wanted.set()  # nothing is read from the call: it can only ask for a scan
+            return self.send(200, {})
         self.answer(self.update)
 
     def do_PUT(self):
