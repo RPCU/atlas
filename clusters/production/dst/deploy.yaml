@@ -28,7 +28,7 @@ spec:
         # volume from the ConfigMap + Vault secrets. Reuses the game image
         # (already pulled for the shards) for its shell.
         - name: render-config
-          image: docker.io/superjump22/dontstarvetogether:public-762172
+          image: docker.io/superjump22/dontstarvetogether:public-770015
           command:
             - /bin/bash
             - -c
@@ -62,7 +62,7 @@ spec:
         # Game files are baked into the image (tag = DST game version), so an
         # update is an image bump; the PVC only holds the cluster/saves.
         - name: master
-          image: docker.io/superjump22/dontstarvetogether:public-762172
+          image: docker.io/superjump22/dontstarvetogether:public-770015
           args:
             - -skip_update_server_mods
             - -ugc_directory
