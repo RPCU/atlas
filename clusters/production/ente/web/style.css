@@ -62,6 +62,32 @@
   --mui-palette-common-backgroundChannel: 16 23 40;
 }
 
+/* --- Login screens' own variables -------------------------------------
+   Ente sets them inline on the login frame (style="--auth-ui-…"), so only
+   !important wins. */
+[style*="--auth-ui-primary"] {
+  --auth-ui-primary: #2a4984 !important;
+  --auth-ui-primary-hover: #1f396b !important;
+  --auth-ui-primary-active: #1f396b !important;
+  --auth-ui-link: #2a4984 !important;
+  --auth-ui-terms-link: #2a4984 !important;
+  --auth-ui-focus: #3a60a6 !important;
+  --auth-ui-fill: #f4f7fa !important;
+  --auth-ui-stroke: #d5deea !important;
+}
+:root.dark [style*="--auth-ui-primary"] {
+  --auth-ui-primary: #2380b8 !important;
+  --auth-ui-primary-hover: #2a90cc !important;
+  --auth-ui-primary-active: #1f6fa0 !important;
+  --auth-ui-link: #6cc5ef !important;
+  --auth-ui-terms-link: #6cc5ef !important;
+  --auth-ui-focus: #43b2e5 !important;
+  --auth-ui-content-background: #19233b !important;
+  --auth-ui-fill: #101728 !important;
+  --auth-ui-field: #1f2942 !important;
+  --auth-ui-stroke: #2e3b5a !important;
+}
+
 /* --- Shapes (Immich-like) ---------------------------------------------- */
 .MuiButton-root,
 .MuiToggleButton-root,
@@ -97,7 +123,9 @@
   display: inline-flex;
   align-items: center;
   gap: 0.45em;
-  font: 650 1.25em/1 Inter, system-ui, sans-serif;
+  font-family: inherit;
+  font-weight: 650;
+  line-height: 1;
   letter-spacing: -0.01em;
   color: inherit;
   white-space: nowrap;
@@ -158,7 +186,10 @@
   border-radius: 999px;
   border: 1.5px solid var(--mui-palette-accent-main);
   color: var(--mui-palette-accent-main);
-  font: 600 15px/1.4 Inter, system-ui, sans-serif;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
   text-align: center;
   text-decoration: none;
 }
@@ -167,7 +198,10 @@
   display: inline-block;
   margin: 6px 4px 0;
   color: var(--mui-palette-accent-main);
-  font: 500 13px/1.4 Inter, system-ui, sans-serif;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
   text-decoration: none;
 }
 .rpcu-link:hover { text-decoration: underline; }

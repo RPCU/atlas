@@ -54,6 +54,8 @@ auth-ducky.svg|script.js ENTE.authArt (login panel picture, hidden)
 colorSchemeSelector:"class"|style.css (light/dark classes on <html>)
 --mui-palette-accent-main|style.css (accent colour variable)
 --mui-palette-background-paper|style.css (surface colour variable)
+--auth-ui-primary|style.css (login screens' own colour variables)
+--auth-ui-link|style.css (login screens' link colour)
 HOOKS
 for f in "$out"/photos/index.html "$out"/albums/index.html "$out"/accounts/index.html; do
   grep -q '</head>' "$f" || fail "$f has no </head> (nginx injects the RPCU files there)"
