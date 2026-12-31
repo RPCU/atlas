@@ -84,6 +84,38 @@ for (const scheme of ["light", "dark"]) {
   check(!brand.green, `${scheme}: no Ente green left on links and buttons`);
   if (shots) await page.screenshot({ path: `${shots}/signup-${scheme}.png` });
 
+  // 3b. Gallery look, reproduced here (the gallery needs an account): Ente's
+  // 38px icon-only menu buttons keep their icon, its hardcoded greens and its
+  // wrapper's own greys turn into RPCU colours.
+  const gallery = await page.evaluate(async () => {
+    const box = document.createElement("div");
+    box.innerHTML = `<style>.t-rail{width:38px;height:38px;min-width:0;padding:0;box-sizing:border-box}
+      .t-green{background-color:#08C225}.t-frame{--photos-gallery-frame:#161616;--mui-palette-background-paper:#212121}</style>
+      <div class="t-frame"><nav><button class="t-rail MuiButton-root MuiButton-contained"><svg width="24" height="24"></svg></button>
+      <button class="t-rail MuiButton-root MuiButton-contained MuiButton-colorSecondary"><svg width="24" height="24"></svg></button></nav>
+      <button class="t-green MuiButton-root MuiButton-contained">Upload</button></div>`;
+    document.body.append(box);
+    await new Promise((r) => setTimeout(r, 300));
+    const [logo, rail] = box.querySelectorAll(".t-rail");
+    const frame = getComputedStyle(box.querySelector(".t-frame"));
+    const out = {
+      icon: (() => {
+        const b = rail.getBoundingClientRect(), i = rail.querySelector("svg").getBoundingClientRect();
+        return Math.round(Math.min(i.right, b.right) - Math.max(i.left, b.left));
+      })(),
+      logo: logo.classList.contains("rpcu-rail-logo"),
+      upload: getComputedStyle(box.querySelector(".t-green")).backgroundColor,
+      frame: frame.getPropertyValue("--photos-gallery-frame").trim(),
+      paper: frame.getPropertyValue("--mui-palette-background-paper").trim(),
+    };
+    box.remove();
+    return out;
+  });
+  check(gallery.icon >= 20, `${scheme}: gallery menu icons fit in their button (${gallery.icon}px of 24 inside)`);
+  check(gallery.logo, `${scheme}: RPCU logo at the top of the gallery menu`);
+  check(!/rgb\(8, 194, 37\)/.test(gallery.upload), `${scheme}: hardcoded green buttons recoloured (${gallery.upload})`);
+  check(!["#161616", "#212121"].includes(gallery.frame) && !["#161616", "#212121"].includes(gallery.paper), `${scheme}: gallery greys replaced (${gallery.frame}, ${gallery.paper})`);
+
   // 4. "Use another RPCU account" goes to the account picker and back.
   trips.length = 0;
   await page.click("#rpcu-switch").catch(() => {});
