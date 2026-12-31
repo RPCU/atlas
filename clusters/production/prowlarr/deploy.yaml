@@ -72,7 +72,7 @@ spec:
             - name: config
               mountPath: /config
         - name: flaresolverr
-          image: ghcr.io/thephaseless/byparr:main@sha256:762ccc5746d289fd0486dda552b69c76fea99c9c4b7f11a067855715b5a4ec13
+          image: ghcr.io/thephaseless/byparr:main@sha256:de83b11ff90546eaf4c21392a033df6423b71ad66b60035a8fd4d9f84f06da8a
           ports:
             - name: flaresolverr
               containerPort: 8191
