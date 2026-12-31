@@ -1,0 +1,84 @@
+// Browser check of the RPCU layer on photos.rpcu.io (not deployed; run it
+// after any change to web/ or an Ente upgrade). The code page is simulated:
+// its redirects are answered here with a test email that has no account, so
+// no Zitadel login is needed and nothing is created.
+//
+//   cd "$(mktemp -d)" && npm i -s puppeteer-core@24 && \
+//   nix shell nixpkgs#chromium -c sh -c \
+//     'CHROME=$(command -v chromium) node <atlas>/clusters/production/ente/web/smoke-test.mjs [shots dir]'
+//
+// Exit 0 and "all good", or the failed checks. Screenshots of the login and
+// "set your master password" screens, light and dark, go to the shots dir.
+import puppeteer from "puppeteer-core";
+
+const WEB = "https://photos.rpcu.io";
+const EMAIL = "smoke-test@rpcu.invalid";
+const shots = process.argv[2];
+const failures = [];
+const check = (ok, what) => { console.log(`${ok ? "ok  " : "FAIL"} ${what}`); if (!ok) failures.push(what); };
+
+const browser = await puppeteer.launch({ executablePath: process.env.CHROME, args: ["--no-sandbox"] });
+for (const scheme of ["light", "dark"]) {
+  const page = await browser.newPage();
+  await page.setViewport({ width: 1280, height: 800 });
+  await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: scheme }]);
+  await page.setRequestInterception(true);
+  const trips = [];
+  page.on("request", (req) => {
+    const url = new URL(req.url());
+    if (url.host !== "photos-code.rpcu.io") return req.continue();
+    const next = url.searchParams.get("next");
+    trips.push(next);
+    const back = { login: "/login", switch: "/login", signup: "/signup" }[next];
+    if (!back) return req.abort();
+    req.respond({ status: 303, headers: { location: `${WEB}${back}#rpcu-email=${encodeURIComponent(EMAIL)}` } });
+  });
+
+  // 1. The home page goes through the RPCU login first.
+  await page.goto(`${WEB}/`, { waitUntil: "networkidle2" });
+  await page.waitForFunction(() => location.pathname.startsWith("/signup"), { timeout: 20000 }).catch(() => {});
+  check(trips[0] === "login", `${scheme}: home page goes through the RPCU login (trips: ${trips.join(",")})`);
+  check(new URL(page.url()).pathname.startsWith("/signup"), `${scheme}: no account yet, so on to "set your master password"`);
+  check(!new URL(page.url()).hash, `${scheme}: the email is gone from the address`);
+
+  // 2. The email is the RPCU one, grayed and not writable.
+  await page.waitForSelector('input[name="email"].rpcu-locked', { timeout: 10000 }).catch(() => {});
+  const email = await page.$('input[name="email"]');
+  const state = email && (await email.evaluate((i) => ({ value: i.value, readOnly: i.readOnly, opacity: getComputedStyle(i.parentElement).opacity })));
+  check(state && state.value === EMAIL, `${scheme}: email filled in from the RPCU login`);
+  check(state && state.readOnly && Number(state.opacity) < 1, `${scheme}: email grayed and read-only`);
+  if (email) {
+    await email.evaluate((i) => i.focus());
+    await page.keyboard.type("x");
+    check((await email.evaluate((i) => i.value)) === EMAIL, `${scheme}: typing does not change the email`);
+  }
+  check(!!(await page.$("#rpcu-switch")), `${scheme}: "Use another RPCU account" link`);
+  check(await page.evaluate(() => { const r = document.querySelector('input[name="referral"]'); return !r || !r.offsetParent; }), `${scheme}: referral question hidden`);
+
+  // 3. Branding.
+  const brand = await page.evaluate(() => ({
+    title: document.title,
+    mark: !!document.querySelector(".rpcu-wordmark"),
+    enteMark: [...document.querySelectorAll('svg[viewBox="0 0 844 264"]')].some((s) => s.getBoundingClientRect().width > 0),
+    panel: !!document.querySelector(".rpcu-auth-panel"),
+    accent: getComputedStyle(document.documentElement).getPropertyValue("--mui-palette-accent-main").trim(),
+    css: [...document.styleSheets].some((s) => (s.href || "").endsWith("/rpcu/style.css")),
+  }));
+  check(brand.css, `${scheme}: RPCU stylesheet loaded`);
+  check(/RPCU Photos/.test(brand.title), `${scheme}: tab title "${brand.title}"`);
+  check(brand.mark && !brand.enteMark, `${scheme}: RPCU logo instead of Ente's`);
+  check(brand.panel, `${scheme}: side panel in RPCU colours`);
+  check(["#2a4984", "#43b2e5"].includes(brand.accent), `${scheme}: RPCU accent colour (${brand.accent})`);
+  if (shots) await page.screenshot({ path: `${shots}/signup-${scheme}.png` });
+
+  // 4. "Use another RPCU account" goes to the account picker and back.
+  trips.length = 0;
+  await page.click("#rpcu-switch").catch(() => {});
+  await page.waitForFunction(() => location.pathname.startsWith("/signup"), { timeout: 20000 }).catch(() => {});
+  await new Promise((r) => setTimeout(r, 1500));
+  check(trips[0] === "switch", `${scheme}: switch account goes through Zitadel's picker (trips: ${trips.join(",")})`);
+  await page.close();
+}
+await browser.close();
+console.log(failures.length ? `\n${failures.length} check(s) failed` : "\nall good");
+process.exit(failures.length ? 1 : 0);

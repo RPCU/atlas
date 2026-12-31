@@ -29,7 +29,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: ente-code
-          image: zot.rpcu.io/public/ente-code:567f9ee2
+          image: zot.rpcu.io/public/ente-code:7d41ccff
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

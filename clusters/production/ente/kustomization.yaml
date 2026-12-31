@@ -20,5 +20,13 @@ configMapGenerator:
     files:
       - default.conf=web/nginx.conf
       - headers.inc=web/headers.inc
-      - rpcu.js=web/rpcu.js
+      - rpcu.inc=web/rpcu.inc
       - strings.sed=web/strings.sed
+      - prepare.sh=web/prepare.sh
+      - rpcu-script.js=web/script.js
+      - rpcu-style.css=web/style.css
+      - rpcu-manifest.json=web/manifest.json
+      # *.img: Flux drops *.png from its artifacts.
+      - rpcu-icon.png=web/icon.img
+      - rpcu-favicon.png=web/favicon.img
+      - rpcu-touch-icon.png=web/touch-icon.img

@@ -38,22 +38,10 @@ spec:
             readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
-          command:
-            - sh
-            - -ec
-            - |
-              for app in photos albums accounts; do
-                rm -rf "/srv/$app"
-                cp -r "/out/$app" "/srv/$app"
-              done
-              find /srv -name '*.js' -exec \
-                sed -i 's#ENTE_API_ORIGIN_PLACEHOLDER#https://photos-api.rpcu.io#g' {} +
-              # RPCU wording (sign-up confirmed with the RPCU account, master
-              # password): the English translation file only, found by keys
-              # that only it has with these exact texts.
-              find /srv -name '*.js' \
-                -exec grep -l '"auth_check_inbox":"Check your inbox"' {} + \
-                | while read -r f; do sed -i -f /rpcu/strings.sed "$f"; done
+          # Copies the apps, points them at our API, puts in the RPCU wording
+          # and checks everything the RPCU layer relies on: on an upgrade that
+          # breaks it, this fails and the old version keeps serving.
+          command: ["sh", "/rpcu/prepare.sh", "/out", "/srv", "/rpcu"]
           resources:
             requests:
               memory: 32Mi

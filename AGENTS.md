@@ -512,19 +512,31 @@ with `kustomize.toolkit.fluxcd.io/prune: disabled`):
   - `web.yaml` + `web/` - photos, albums and accounts from `ghcr.io/ente/web:<commit>`:
     an init container copies them with the API address filled in; unprivileged nginx,
     read-only root, our `web/nginx.conf` (security headers, no CSP on purpose).
-    **Sign-up reads as if Ente were built for RPCU**: `web/rpcu.js` (nginx `sub_filter`)
-    sends the sign-up form (on `/signup` and on `/`, which swaps it in place: found by its
-    `confirmPassword` field) through `photos-code.rpcu.io/login?next=signup` (Zitadel) first; it comes
-    back with the verified email in the fragment, filled in, grayed and locked; the referral
-    question is hidden. The screens read as "log in with RPCU, then set your master
-    password" ("Log in with RPCU" on the home page, "Set your master password" page),
-    never as a separate sign-up. On `/verify` a second, silent trip (`?next=verify`) brings the code
-    back and types it in; Ente submits itself. At most one automatic trip a minute, then a
-    "Sign in with RPCU" button. `web/strings.sed` rewrites the English translation file
-    (keys matched, init container): "Confirming with RPCU", "master password". Other
-    languages keep Ente's text but get the same flow. Look at the screens after an upgrade
-    (form field `name="email"`, the code field is the form's first input). Phone apps can't
-    be changed: there, people open `photos-code.rpcu.io` themselves.
+    **RPCU layer** (`web/`, all served by nginx through `web/rpcu.inc` in the three apps):
+    - `script.js`: login and first visit go through `photos-code.rpcu.io/login?next=login`
+      (Zitadel) first; back on `/login` with the verified email in the fragment, grayed and
+      locked. Account exists → Ente asks for the master password; none →
+      "Set your master password" (Ente's sign-up form). `/verify`: a silent trip
+      (`?next=verify`) types the code in. "Use another RPCU account" = `?next=switch`
+      (Zitadel's account picker). The email lives in memory for the visit only, so a logout or
+      another Zitadel account always shows the right one. At most one automatic trip a minute,
+      then a button. Also the branding: RPCU logo instead of Ente's wordmark, side panel of
+      the login screens, tab title.
+    - `style.css`: RPCU palette (homepage's) with an Immich-like feel. Only Ente's theme
+      variables (`--mui-palette-*`), MUI's `Mui*` classes and `rpcu-*` classes: never Ente's
+      generated `css-xxxx` names.
+    - `strings.sed`: English wording ("master password", "Log in with RPCU"), keys matched.
+    - `prepare.sh` (init container): copies the apps, sets our API, applies the wording and
+      **checks every Ente hook** the layer uses (translation keys, form field names, logo
+      viewBox, API path, theme variables). One gone → the init container fails, the old pod
+      keeps serving; its log says what to update. Each hook is listed once, in `script.js`'s
+      `ENTE` block and in `prepare.sh`'s HOOKS list: change both together.
+    - `smoke-test.mjs`: headless browser check of the whole flow and branding, light and
+      dark, with the code page simulated (no login, nothing created). Run it after any change
+      here (command at the top of the file).
+    - Icons are `*.img` (Flux drops `*.png`), served as `/rpcu/*.png` and over Ente's favicon.
+    Other languages keep Ente's text but get the same flow and branding. Phone apps can't be
+    changed: there, people open `photos-code.rpcu.io` themselves.
   - `garage.yaml` - **Garage** v2.6 (own S3 store, user's choice over the shared Ceph
     S3: it must be public, phones upload to it directly). `--single-node --default-bucket`
     creates and checks the layout, bucket `ente-photos` and key from `ente-garage` at every
@@ -544,7 +556,8 @@ with `kustomize.toolkit.fluxcd.io/prune: disabled`):
   - **Upgrading Ente**: bump both commits; check that `otts` still has `email_hash`,
     `ott`, `app`, `expiration_time`, `creation_time` and that `NormalizeEmail`/`GetHash`
     are unchanged (RPCU/ente-code README); then ask the app for a code and read it on
-    `photos-code.rpcu.io`.
+    `photos-code.rpcu.io`. For the web image: roll out, then `kubectl logs` the init
+    container `apps` ("RPCU layer: all checks passed") and run `web/smoke-test.mjs`.
   - Backups: `postgres-ente` (03:10 UTC) and `ente-garage` (06:15 UTC, the photos). Both
     are needed, plus the keys in Vault.
 
@@ -916,7 +929,7 @@ KV-v2 mount `secrets-production`). Paths in use:
 | vaultwarden       | 1.38.0-alpine                             | `clusters/production/vaultwarden/deploy.yaml`                                                             |
 | glance            | v0.8.8                                    | `clusters/production/glance/deploy.yaml`                                                                  |
 | ente server / web | commit `0ff1d2c4` / `57ff8552`            | `clusters/production/ente/{museum,web}.yaml`                                                              |
-| ente-code         | `567f9ee2` (RPCU/ente-code)               | `clusters/production/ente/code.yaml`                                                                      |
+| ente-code         | `7d41ccff` (RPCU/ente-code)               | `clusters/production/ente/code.yaml`                                                                      |
 | garage (ente)     | v2.6.0                                    | `clusters/production/ente/garage.yaml`                                                                    |
 
 Crossplane / provider-zitadel / kgateway / cert-manager versions are pinned in

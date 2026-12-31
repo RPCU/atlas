@@ -1,0 +1,173 @@
+/* RPCU branding for Ente's web app: the RPCU homepage palette (../glance/glance.yml
+   `theme`) with an Immich-like feel (soft surfaces, pill buttons, rounded cards).
+   Served by nginx (web/rpcu.inc) next to web/script.js.
+
+   MAINTAINABLE BY DESIGN: this file only uses
+   1. Ente's theme variables (--mui-palette-*, MUI "CSS variables" mode),
+   2. MUI's documented global classes (.MuiButton-root, .MuiDialog-paper…),
+   3. rpcu-* classes that web/script.js puts on Ente's elements.
+   Never Ente's generated class names (css-xxxxxx): they change at every build.
+   web/prepare.sh checks the variables still exist at every pod start.
+
+   Ente puts its variables on `:root, .light` and `.dark` (class on <html>);
+   doubled selectors here win whatever the order. */
+
+/* --- Palette ------------------------------------------------------------ */
+:root:root,
+:root.light {
+  --rpcu-logo: url("/rpcu/icon.png");
+  --rpcu-radius: 16px;
+  --rpcu-panel: linear-gradient(160deg, #1f396b 0%, #2a4984 45%, #43b2e5 130%);
+
+  --mui-palette-accent-main: #2a4984;
+  --mui-palette-accent-dark: #1f396b;
+  --mui-palette-accent-light: #3a60a6;
+  --mui-palette-accent-contrastText: #fff;
+  --mui-palette-accent-mainChannel: 42 73 132;
+  --mui-palette-accent-darkChannel: 31 57 107;
+  --mui-palette-accent-lightChannel: 58 96 166;
+  --mui-palette-accent-contrastTextChannel: 255 255 255;
+
+  --mui-palette-background-default: #f4f7fa;
+  --mui-palette-background-defaultChannel: 244 247 250;
+  --mui-palette-background-paper: #fff;
+  --mui-palette-background-paperChannel: 255 255 255;
+  --mui-palette-background-paper2: #edf2f7;
+  --mui-palette-background-elevatedPaper: #fff;
+  --mui-palette-background-searchInput: #e6edf4;
+  --mui-palette-common-background: #f4f7fa;
+  --mui-palette-common-backgroundChannel: 244 247 250;
+}
+
+:root.dark {
+  --rpcu-panel: linear-gradient(160deg, #0b1222 0%, #19233b 50%, #1f5f86 130%);
+
+  --mui-palette-accent-main: #43b2e5;
+  --mui-palette-accent-dark: #259ad0;
+  --mui-palette-accent-light: #6cc5ef;
+  --mui-palette-accent-contrastText: #0b1222;
+  --mui-palette-accent-mainChannel: 67 178 229;
+  --mui-palette-accent-darkChannel: 37 154 208;
+  --mui-palette-accent-lightChannel: 108 197 239;
+  --mui-palette-accent-contrastTextChannel: 11 18 34;
+
+  --mui-palette-background-default: #101728;
+  --mui-palette-background-defaultChannel: 16 23 40;
+  --mui-palette-background-paper: #19233b;
+  --mui-palette-background-paperChannel: 25 35 59;
+  --mui-palette-background-paper2: #222e49;
+  --mui-palette-background-elevatedPaper: #222e49;
+  --mui-palette-background-searchInput: #1f2942;
+  --mui-palette-common-background: #101728;
+  --mui-palette-common-backgroundChannel: 16 23 40;
+}
+
+/* --- Shapes (Immich-like) ---------------------------------------------- */
+.MuiButton-root,
+.MuiToggleButton-root,
+.MuiChip-root {
+  border-radius: 999px !important;
+  text-transform: none;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.MuiButton-root:not(.MuiButton-text) { padding-inline: 22px; }
+.MuiOutlinedInput-root,
+.MuiFilledInput-root,
+.MuiInputBase-root:has(> input[type="search"]) { border-radius: 14px !important; }
+.MuiDialog-paper,
+.MuiPopover-paper,
+.MuiMenu-paper,
+.MuiCard-root { border-radius: 20px !important; }
+.MuiDrawer-paper { border-radius: 0 20px 20px 0; }
+.MuiDrawer-paperAnchorRight { border-radius: 20px 0 0 20px; }
+.MuiListItemButton-root,
+.MuiMenuItem-root { border-radius: 999px; margin-inline: 8px; }
+.MuiListItemButton-root.Mui-selected,
+.MuiMenuItem-root.Mui-selected {
+  background-color: rgb(var(--mui-palette-accent-mainChannel) / 0.14) !important;
+  color: var(--mui-palette-accent-main);
+}
+.MuiTooltip-tooltip { border-radius: 10px; }
+.MuiLinearProgress-root { border-radius: 999px; }
+::selection { background: rgb(var(--mui-palette-accent-mainChannel) / 0.3); }
+
+/* --- Logo (script.js swaps Ente's wordmark for this) ------------------------ */
+.rpcu-wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  font: 650 1.25em/1 Inter, system-ui, sans-serif;
+  letter-spacing: -0.01em;
+  color: inherit;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.rpcu-wordmark::before {
+  content: "";
+  width: 1.9em;
+  height: 1.9em;
+  flex: none;
+  border-radius: 50%;
+  background: var(--rpcu-logo) center / cover;
+}
+.rpcu-wordmark b { font-weight: 800; }
+
+/* --- Login screens: the side panel (Ente's green panel with its duck) ---- */
+.rpcu-auth-panel {
+  background: var(--rpcu-panel) !important;
+  color: #fff !important;
+  position: relative;
+  overflow: hidden;
+}
+.rpcu-auth-panel::after {
+  /* The raccoon, where Ente has its duck. */
+  content: "";
+  position: absolute;
+  inset: auto 0 6% 0;
+  margin: auto;
+  width: min(62%, 300px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--rpcu-logo) center / cover;
+  box-shadow: 0 30px 80px -20px rgb(0 0 0 / 0.55);
+  pointer-events: none;
+}
+.rpcu-hidden { display: none !important; }
+
+/* --- The email from the RPCU login: grayed, not writable --------------- */
+.rpcu-locked {
+  color: GrayText !important;
+  -webkit-text-fill-color: GrayText !important;
+  cursor: not-allowed !important;
+}
+.rpcu-locked-box {
+  opacity: 0.6;
+  pointer-events: none;
+  background-color: rgb(127 127 127 / 0.16) !important;
+  border-radius: 14px;
+}
+
+/* --- RPCU links and buttons -------------------------------------------- */
+.rpcu-button {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0 0 16px;
+  padding: 12px 22px;
+  border-radius: 999px;
+  border: 1.5px solid var(--mui-palette-accent-main);
+  color: var(--mui-palette-accent-main);
+  font: 600 15px/1.4 Inter, system-ui, sans-serif;
+  text-align: center;
+  text-decoration: none;
+}
+.rpcu-button:hover { background: rgb(var(--mui-palette-accent-mainChannel) / 0.1); }
+.rpcu-link {
+  display: inline-block;
+  margin: 6px 4px 0;
+  color: var(--mui-palette-accent-main);
+  font: 500 13px/1.4 Inter, system-ui, sans-serif;
+  text-decoration: none;
+}
+.rpcu-link:hover { text-decoration: underline; }
