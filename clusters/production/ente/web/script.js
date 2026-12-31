@@ -13,6 +13,8 @@
 // - /verify: a silent trip (?next=verify) brings back the code Ente just made
 //   (#rpcu-code=); it is typed in and Ente submits.
 // - "Use another RPCU account" (?next=switch) opens Zitadel's account picker.
+// - No plan page after sign-up: everyone gets 200 GB (maintenance.yaml), so
+//   Ente's "choose a plan" step is skipped.
 //
 // The email is kept in memory for the current visit only (plus 10 minutes in
 // sessionStorage to survive the jump from login to /signup), so a logout or
@@ -42,6 +44,8 @@
     wordmark: 'svg[viewBox="0 0 844 264"]', // EnteLogo (ente-wordmark.ts)
     authArt: 'img[src$="/images/auth-ducky.svg"], canvas', // the duck, still and animated
     title: /\bEnte Photos\b|^Ente\b/,
+    planPath: /^\/plan(\.html)?\/?$/, // shown once after sign-up
+    justSignedUp: "justSignedUp", // localStorage flag that sends there
   };
   const RPCU = {
     codePage: "https://photos-code.rpcu.io/login?next=",
@@ -289,7 +293,21 @@
 
   // --- routing -------------------------------------------------------------
 
+  // Ente's plan page only follows a sign-up (its justSignedUp flag): drop the
+  // flag and go to the gallery, as Ente's own "continue" would.
+  const skipPlan = () => {
+    try {
+      localStorage.removeItem(ENTE.justSignedUp);
+    } catch { /* storage blocked: Ente can't sign in either */ }
+    if (ENTE.planPath.test(location.pathname)) {
+      location.replace("/gallery");
+      return true;
+    }
+    return false;
+  };
+
   const update = () => {
+    if (skipPlan()) return;
     brand();
     const path = location.pathname;
     const email = document.querySelector(ENTE.emailField);

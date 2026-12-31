@@ -91,7 +91,21 @@ for (const scheme of ["light", "dark"]) {
   await page.close();
 }
 
-// 5. A crafted link cannot plant an email: it is ignored and the page asks
+// 5. The plan page after sign-up is skipped and its flag dropped.
+{
+  const page = await browser.newPage();
+  await page.goto(`${WEB}/`, { waitUntil: "domcontentloaded" }).catch(() => {});
+  await page.evaluate(() => localStorage.setItem("justSignedUp", "true"));
+  await page.setRequestInterception(true);
+  page.on("request", (req) => (new URL(req.url()).host === "photos-code.rpcu.io" ? req.abort() : req.continue()));
+  await page.goto(`${WEB}/plan`, { waitUntil: "networkidle2" }).catch(() => {});
+  await new Promise((r) => setTimeout(r, 1500));
+  const after = await page.evaluate(() => ({ path: location.pathname, flag: localStorage.getItem("justSignedUp") }));
+  check(after.path !== "/plan" && after.flag === null, `plan page skipped (now on ${after.path}, flag ${after.flag})`);
+  await page.close();
+}
+
+// 6. A crafted link cannot plant an email: it is ignored and the page asks
 //    the RPCU login instead.
 {
   const page = await browser.newPage();
