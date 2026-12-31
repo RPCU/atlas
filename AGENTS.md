@@ -503,8 +503,9 @@ with `kustomize.toolkit.fluxcd.io/prune: disabled`):
   - `museum.yaml` - server `ghcr.io/ente/server:<commit>` (upstream only tags commits;
     pin the commit of `latest`). Settings in ConfigMap `museum.yaml`, secrets as `ENTE_*`
     env (they override the image's `local.yaml` and its **development keys**). Runs in
-    upstream's self-host ("local") mode. `internal.admin: -1`: **no admin** (otherwise the
-    first account gets the admin API). `hostAliases` sends its S3 calls to the gateway's
+    upstream's self-host ("local") mode. No `internal.admin(s)`: **the first account ever
+    created is the admin** (Ente CLI admin API), the user's choice; the instance was reset
+    to empty on 2026-12-31 for that. To pin or add admins, list user IDs in `admins`. `hostAliases` sends its S3 calls to the gateway's
     in-cluster address. Rate limits are per client address, and the gateway hides them.
     With no SMTP, museum **logs each code** ("Skipping sending email … Verification
     code"): logs are for admins only (Grafana, "administration" project), who can

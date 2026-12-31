@@ -33,10 +33,10 @@ data:
       rporigins:
         - https://photos-accounts.rpcu.io
     internal:
-      # No admin: without this, the first account to sign up would get the admin
-      # API (delete users, disable 2FA...). Storage is set by maintenance.yaml.
-      # To give someone admin, put their user ID here.
-      admin: -1
+      # No `admin`/`admins` set: the first account ever created is the admin
+      # (Ente CLI `ente admin …`: users, storage, 2FA resets, deletions). The
+      # user's choice, after a reset on 2026-12-31. To pin it or add others,
+      # list user IDs in `admins`. Storage is set by maintenance.yaml.
       # Sign-ups stay open: codes are only shown on photos-code.rpcu.io, to the
       # Zitadel user who owns the (verified) email. No SMTP on purpose.
       disable-registration: false
