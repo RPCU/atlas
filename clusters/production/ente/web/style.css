@@ -88,7 +88,62 @@
   --auth-ui-stroke: #2e3b5a !important;
 }
 
-/* --- Shapes (Immich-like) ---------------------------------------------- */
+/* --- Gallery ------------------------------------------------------------
+   Ente's gallery sets its own greys (and green) on its wrapper, closer than
+   :root, so they are forced here on every element. `primary` is left alone:
+   Ente also uses it for plain text. Greens Ente hardcodes in its components
+   are recoloured by script.js (rpcu-accent-*). */
+:root:root *,
+:root.light * {
+  --photos-gallery-frame: #f4f7fa !important;
+  --mui-palette-accent-main: #2a4984 !important;
+  --mui-palette-accent-dark: #1f396b !important;
+  --mui-palette-background-default: #f4f7fa !important;
+  --mui-palette-background-paper: #fff !important;
+  --mui-palette-secondary-main: #edf2f7 !important;
+  --mui-palette-secondary-dark: #e3e9f0 !important;
+  --mui-palette-fill-faint: #edf2f7 !important;
+  --mui-palette-fill-fainter: #f4f7fa !important;
+  --mui-palette-fill-faintHover: #e6edf4 !important;
+  --mui-palette-fill-muted: #d5dee8 !important;
+  --mui-palette-stroke-faint: #e3e9f0 !important;
+  --mui-palette-stroke-muted: #d5dee8 !important;
+  --mui-palette-divider: #e3e9f0 !important;
+}
+:root.dark * {
+  --photos-gallery-frame: #101728 !important;
+  --mui-palette-accent-main: #43b2e5 !important;
+  --mui-palette-accent-dark: #259ad0 !important;
+  --mui-palette-background-default: #101728 !important;
+  --mui-palette-background-paper: #19233b !important;
+  --mui-palette-secondary-main: #101728 !important;
+  --mui-palette-secondary-dark: #0b1222 !important;
+  --mui-palette-fill-faint: #101728 !important;
+  --mui-palette-fill-fainter: #1f2942 !important;
+  --mui-palette-fill-faintHover: #1f2942 !important;
+  --mui-palette-fill-muted: #2e3b5a !important;
+  --mui-palette-stroke-faint: #26324f !important;
+  --mui-palette-stroke-muted: #34436a !important;
+  --mui-palette-divider: #26324f !important;
+}
+.rpcu-accent-bg {
+  background-color: var(--mui-palette-accent-main) !important;
+  color: var(--mui-palette-accent-contrastText) !important;
+}
+.rpcu-accent-bg:hover { background-color: var(--mui-palette-accent-dark) !important; }
+.rpcu-accent-text { color: var(--mui-palette-accent-main) !important; text-decoration-color: currentColor !important; }
+/* Ente's logo at the top of the gallery's menu rail. */
+.rpcu-rail-logo > svg { display: none; }
+.rpcu-rail-logo::before {
+  content: "";
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--rpcu-logo) center / cover;
+}
+
+/* --- Shapes (Immich-like) ----------------------------------------------
+   Only radii, never padding, margins or sizes: Ente's layout must win. */
 .MuiButton-root,
 .MuiToggleButton-root,
 .MuiChip-root {
@@ -97,7 +152,6 @@
   font-weight: 600;
   letter-spacing: 0;
 }
-.MuiButton-root:not(.MuiButton-text) { padding-inline: 22px; }
 .MuiOutlinedInput-root,
 .MuiFilledInput-root,
 .MuiInputBase-root:has(> input[type="search"]) { border-radius: 14px !important; }
@@ -108,7 +162,7 @@
 .MuiDrawer-paper { border-radius: 0 20px 20px 0; }
 .MuiDrawer-paperAnchorRight { border-radius: 20px 0 0 20px; }
 .MuiListItemButton-root,
-.MuiMenuItem-root { border-radius: 999px; margin-inline: 8px; }
+.MuiMenuItem-root { border-radius: 999px; }
 .MuiListItemButton-root.Mui-selected,
 .MuiMenuItem-root.Mui-selected {
   background-color: rgb(var(--mui-palette-accent-mainChannel) / 0.14) !important;

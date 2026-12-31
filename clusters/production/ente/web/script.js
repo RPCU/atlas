@@ -280,7 +280,27 @@
     else panel.append(a);
   };
 
+  // Greens Ente hardcodes in components (gallery Upload, Share album, links),
+  // found by colour so it survives updates. Each element is checked once.
+  const enteGreens = new Set(["rgb(8, 194, 37)", "rgb(7, 174, 33)", "rgb(6, 157, 30)", "rgb(7, 168, 32)"]);
+  const seen = new WeakSet();
+  const recolour = () => {
+    for (const el of document.querySelectorAll("button, a, [role=button]")) {
+      if (seen.has(el)) continue;
+      seen.add(el);
+      const style = getComputedStyle(el);
+      if (enteGreens.has(style.backgroundColor)) el.classList.add("rpcu-accent-bg");
+      else if (enteGreens.has(style.color)) el.classList.add("rpcu-accent-text");
+    }
+    // The gallery's menu rail starts with Ente's logo button.
+    const home = document.querySelector("nav > .MuiButton-root:first-child:not(.rpcu-rail-logo)");
+    if (home && home.children.length === 1 && home.firstElementChild.tagName === "svg") {
+      home.classList.add("rpcu-rail-logo");
+    }
+  };
+
   const brand = () => {
+    recolour();
     for (const svg of document.querySelectorAll(`${ENTE.wordmark}:not(.rpcu-hidden)`)) {
       svg.classList.add("rpcu-hidden");
       const mark = document.createElement("span");
