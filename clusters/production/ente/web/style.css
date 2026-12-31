@@ -275,3 +275,8 @@
   text-decoration: none;
 }
 .rpcu-apps-link:hover { background: rgb(255 255 255 / 0.22); }
+
+/* Settings: the storage card shows usage only. Its click (and chevron) opens
+   Ente's plan picker, which means nothing here: RPCU gives the storage.
+   data-sidebar-subscription is Ente's own attribute on that card. */
+[data-sidebar-subscription] button { display: none !important; }
