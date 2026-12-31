@@ -156,15 +156,20 @@ spec:
             timeoutSeconds: 10
             failureThreshold: 5
           volumeMounts:
-            - name: data
-              mountPath: /var/lib/garage
+            - name: meta
+              mountPath: /var/lib/garage/meta
+            - name: photos
+              mountPath: /var/lib/garage/data
             - name: config
               mountPath: /etc/garage.toml
               subPath: garage.toml
       volumes:
-        - name: data
+        - name: meta
           persistentVolumeClaim:
-            claimName: ente-garage
+            claimName: ente-garage-meta
+        - name: photos
+          persistentVolumeClaim:
+            claimName: ente-garage-photos
         - name: config
           configMap:
             name: ente-garage
