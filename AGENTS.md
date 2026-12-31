@@ -506,6 +506,9 @@ with `kustomize.toolkit.fluxcd.io/prune: disabled`):
     upstream's self-host ("local") mode. `internal.admin: -1`: **no admin** (otherwise the
     first account gets the admin API). `hostAliases` sends its S3 calls to the gateway's
     in-cluster address. Rate limits are per client address, and the gateway hides them.
+    With no SMTP, museum **logs each code** ("Skipping sending email … Verification
+    code"): logs are for admins only (Grafana, "administration" project), who can
+    read the database anyway. Don't ship museum's logs anywhere more open.
   - `web.yaml` + `web/` - photos, albums and accounts from `ghcr.io/ente/web:<commit>`:
     an init container copies them with the API address filled in; unprivileged nginx,
     read-only root, our `web/nginx.conf` (security headers, no CSP on purpose).

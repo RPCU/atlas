@@ -1,4 +1,5 @@
-# Every 5 minutes, as the database owner:
+# Every 5 minutes, as the database owner (dollar quote `$do$`: Kubernetes turns
+# `$$` in a command into `$`):
 # - gives the code page's role SELECT on the five columns of otts it needs
 #   (the table only exists once museum has run its migrations);
 # - gives every free account 200 GB (user's choice, 2026-12-31). Ente has no
@@ -59,7 +60,7 @@ spec:
                 - ON_ERROR_STOP=1
                 - -qc
                 - |
-                  DO $$
+                  DO $do$
                   BEGIN
                     IF to_regclass('public.otts') IS NOT NULL THEN
                       GRANT SELECT (ott, app, expiration_time, creation_time, email_hash)
@@ -69,7 +70,7 @@ spec:
                       UPDATE public.subscriptions SET storage = 200 * 1024::bigint * 1024 * 1024
                         WHERE product_id = 'free' AND storage < 200 * 1024::bigint * 1024 * 1024;
                     END IF;
-                  END $$;
+                  END $do$;
               resources:
                 requests:
                   memory: 16Mi
