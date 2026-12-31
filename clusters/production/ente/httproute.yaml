@@ -1,0 +1,113 @@
+# All public, HTTPS listener only (:80 keeps redirecting). No oauth2-proxy: the
+# Ente apps talk to museum and Garage directly; accounts are Ente's own
+# (email + password that encrypts the photos), sign-up codes come from
+# photos-code.rpcu.io (Zitadel). Flat names: *.rpcu.io does not cover a.b.rpcu.io.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: ente-web
+spec:
+  parentRefs:
+    - name: https-external
+      namespace: kgateway-system
+      sectionName: https
+  hostnames:
+    - "photos.rpcu.io"
+  rules:
+    - backendRefs:
+        - name: ente-web
+          port: 3000
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: ente-albums
+spec:
+  parentRefs:
+    - name: https-external
+      namespace: kgateway-system
+      sectionName: https
+  hostnames:
+    - "photos-albums.rpcu.io"
+  rules:
+    - backendRefs:
+        - name: ente-web
+          port: 3002
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: ente-accounts
+spec:
+  parentRefs:
+    - name: https-external
+      namespace: kgateway-system
+      sectionName: https
+  hostnames:
+    - "photos-accounts.rpcu.io"
+  rules:
+    - backendRefs:
+        - name: ente-web
+          port: 3001
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: ente-museum
+spec:
+  parentRefs:
+    - name: https-external
+      namespace: kgateway-system
+      sectionName: https
+  hostnames:
+    - "photos-api.rpcu.io"
+  rules:
+    - backendRefs:
+        - name: ente-museum
+          port: 8080
+      # Exports and big albums take a while; the default of 15s cuts them off.
+      timeouts:
+        request: "600s"
+        backendRequest: "600s"
+---
+# Garage's S3 API, the bucket only (path-style URLs): no bucket listing, no
+# other path. Every request still needs a URL signed by museum.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: ente-s3
+spec:
+  parentRefs:
+    - name: https-external
+      namespace: kgateway-system
+      sectionName: https
+  hostnames:
+    - "photos-s3.rpcu.io"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /ente-photos/
+      backendRefs:
+        - name: ente-garage
+          port: 3900
+      # Videos upload in large parts.
+      timeouts:
+        request: "3600s"
+        backendRequest: "3600s"
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: ente-code
+spec:
+  parentRefs:
+    - name: https-external
+      namespace: kgateway-system
+      sectionName: https
+  hostnames:
+    - "photos-code.rpcu.io"
+  rules:
+    - backendRefs:
+        - name: ente-code
+          port: 8080

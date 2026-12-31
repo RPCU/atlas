@@ -1,0 +1,78 @@
+# Every 5 minutes, as the database owner:
+# - gives the code page's role SELECT on the five columns of otts it needs
+#   (the table only exists once museum has run its migrations);
+# - gives every free account 200 GB (user's choice, 2026-12-31). Ente has no
+#   setting for it: a self-hosted account starts with 10 GB, and changing it
+#   otherwise needs an admin account (there is none on purpose, museum.yaml).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: ente-maintenance
+spec:
+  schedule: "*/5 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      ttlSecondsAfterFinished: 3600
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          securityContext:
+            runAsUser: 26
+            runAsGroup: 26
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: psql
+              image: ghcr.io/cloudnative-pg/postgresql:19.0-system-trixie
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              env:
+                - name: PGHOST
+                  value: ente-postgres-rw
+                - name: PGDATABASE
+                  value: ente
+                - name: PGSSLMODE
+                  value: require
+                - name: PGUSER
+                  valueFrom:
+                    secretKeyRef:
+                      name: ente-db
+                      key: username
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: ente-db
+                      key: password
+              command:
+                - psql
+                - -v
+                - ON_ERROR_STOP=1
+                - -qc
+                - |
+                  DO $$
+                  BEGIN
+                    IF to_regclass('public.otts') IS NOT NULL THEN
+                      GRANT SELECT (ott, app, expiration_time, creation_time, email_hash)
+                        ON public.otts TO ente_code;
+                    END IF;
+                    IF to_regclass('public.subscriptions') IS NOT NULL THEN
+                      UPDATE public.subscriptions SET storage = 200 * 1024::bigint * 1024 * 1024
+                        WHERE product_id = 'free' AND storage < 200 * 1024::bigint * 1024 * 1024;
+                    END IF;
+                  END $$;
+              resources:
+                requests:
+                  memory: 16Mi
+                  cpu: 10m
+                limits:
+                  memory: 64Mi

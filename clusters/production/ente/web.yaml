@@ -1,0 +1,131 @@
+# Ente's web apps: photos (photos.rpcu.io), albums (public links,
+# photos-albums.rpcu.io) and accounts (passkeys, photos-accounts.rpcu.io).
+#
+# The upstream image runs nginx as root and rewrites its own files at start (the
+# API address). Instead, an init container copies the three apps with the
+# address filled in, and an unprivileged nginx with a read-only root serves
+# them with our config (web/nginx.conf).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ente-web
+  labels:
+    app: ente-web
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ente-web
+  template:
+    metadata:
+      labels:
+        app: ente-web
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsUser: 101
+        runAsGroup: 101
+        runAsNonRoot: true
+        fsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: apps
+          image: ghcr.io/ente/web:57ff85529dafac5aafb5b7053a63bd4aff08eda5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          command:
+            - sh
+            - -ec
+            - |
+              for app in photos albums accounts; do
+                rm -rf "/srv/$app"
+                cp -r "/out/$app" "/srv/$app"
+              done
+              find /srv -name '*.js' -exec \
+                sed -i 's#ENTE_API_ORIGIN_PLACEHOLDER#https://photos-api.rpcu.io#g' {} +
+          resources:
+            requests:
+              memory: 32Mi
+              cpu: 10m
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: srv
+              mountPath: /srv
+      containers:
+        - name: nginx
+          image: nginxinc/nginx-unprivileged:1.31.7-alpine
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: NGINX_ENTRYPOINT_QUIET_LOGS
+              value: "1"
+          ports:
+            - name: photos
+              containerPort: 3000
+            - name: accounts
+              containerPort: 3001
+            - name: albums
+              containerPort: 3002
+          resources:
+            requests:
+              memory: 16Mi
+              cpu: 10m
+            limits:
+              memory: 128Mi
+          readinessProbe:
+            httpGet:
+              path: /
+              port: photos
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: photos
+            periodSeconds: 30
+          volumeMounts:
+            - name: srv
+              mountPath: /srv
+              readOnly: true
+            - name: conf
+              mountPath: /etc/nginx/conf.d
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: srv
+          emptyDir:
+            sizeLimit: 1Gi
+        - name: conf
+          configMap:
+            name: ente-web-nginx
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ente-web
+spec:
+  type: ClusterIP
+  ports:
+    - name: photos
+      port: 3000
+      targetPort: photos
+    - name: accounts
+      port: 3001
+      targetPort: accounts
+    - name: albums
+      port: 3002
+      targetPort: albums
+  selector:
+    app: ente-web

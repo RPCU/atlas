@@ -322,6 +322,10 @@ pages:
                 url: https://vaultwarden.rpcu.io
                 check-url: https://vaultwarden.rpcu.io/alive
                 icon: auto-invert di:vaultwarden
+              - title: Ente Photos | Your photos, end-to-end encrypted
+                url: https://photos.rpcu.io
+                check-url: https://photos-api.rpcu.io/ping
+                icon: di:ente-photos.png
               - title: zot registry | Container images we publish
                 url: https://zot.rpcu.io
                 # lists for real: the web page also answers when zot hangs

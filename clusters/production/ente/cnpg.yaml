@@ -1,0 +1,36 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: ente-postgres
+spec:
+  # Two copies on different nodes: losing one promotes the other.
+  instances: 2
+  enablePDB: false
+  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-system-trixie
+  bootstrap:
+    initdb:
+      database: ente
+      owner: ente
+      secret:
+        name: ente-db
+  managed:
+    roles:
+      # The code page (photos-code.rpcu.io). Its only privilege, SELECT on five
+      # columns of otts, is granted by maintenance.yaml once museum has created
+      # the table.
+      - name: ente_code
+        ensure: present
+        login: true
+        inherit: false
+        connectionLimit: 5
+        passwordSecret:
+          name: ente-code-db
+  storage:
+    # Metadata only (the photos are in Garage). RWO Cinder default class.
+    size: 5Gi
+  resources:
+    requests:
+      memory: 128Mi
+      cpu: 50m
+    limits:
+      memory: 512Mi

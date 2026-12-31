@@ -1,0 +1,97 @@
+# The code page (github.com/RPCU/ente-code) at photos-code.rpcu.io: Ente sends
+# no email here, so after entering their email in an Ente app, people sign in
+# with Zitadel on this page and see the code for THEIR verified email, nothing
+# else. Own hostname so its cookie never meets the Ente web apps. Reads otts
+# through the ente_code role (SELECT on five columns only); keeps no session.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ente-code
+  labels:
+    app: ente-code
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ente-code
+  template:
+    metadata:
+      labels:
+        app: ente-code
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsUser: 65532
+        runAsGroup: 65532
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: ente-code
+          image: zot.rpcu.io/public/ente-code:697d234a
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: ENTE_CODE_LISTEN_PORT
+              value: "8080"
+            - name: ENTE_CODE_PUBLIC_URL
+              value: https://photos-code.rpcu.io
+            - name: ENTE_CODE_OIDC_ISSUER
+              value: https://rpcu-gabeck.eu1.zitadel.cloud
+            - name: ENTE_CODE_OIDC_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: ente-code-oidc
+                  key: attribute.client_id
+            - name: ENTE_CODE_OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: ente-code-oidc
+                  key: attribute.client_secret
+            - name: ENTE_CODE_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: ente-code-db
+                  key: dbUrl
+            # Same key as museum's key.hash: emails are looked up by their hash.
+            - name: ENTE_CODE_HASH_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: ente-keys
+                  key: hash
+          ports:
+            - name: http
+              containerPort: 8080
+          resources:
+            requests:
+              memory: 16Mi
+              cpu: 5m
+            limits:
+              memory: 64Mi
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ente-code
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+  selector:
+    app: ente-code
