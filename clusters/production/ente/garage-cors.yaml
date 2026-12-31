@@ -1,5 +1,7 @@
-# Lets the web apps upload and download from the browser (the phone apps need no
-# CORS). Garage's admin API, from inside the namespace. Idempotent: Flux
+# Lets the web and desktop apps upload and download from the browser (the phone
+# apps need no CORS). Any origin: the desktop app sends its own (ente://app), and
+# downloads redirected through the API send "null". Safe: CORS is not access
+# control, every request still needs a URL signed by museum, files are encrypted. Garage's admin API, from inside the namespace. Idempotent: Flux
 # recreates the Job when this file changes (force).
 apiVersion: batch/v1
 kind: Job
@@ -48,7 +50,7 @@ spec:
                 -H "Authorization: Bearer $GARAGE_ADMIN_TOKEN" \
                 -H 'Content-Type: application/json' \
                 "$A/v2/UpdateBucket?id=$id" \
-                -d '{"corsRules":[{"AllowedOrigin":["https://photos.rpcu.io","https://photos-albums.rpcu.io"],"AllowedMethod":["GET","HEAD","PUT","POST","DELETE"],"AllowedHeader":["*"],"ExposeHeader":["ETag"],"MaxAgeSeconds":3000}]}'
+                -d '{"corsRules":[{"AllowedOrigin":["*"],"AllowedMethod":["GET","HEAD","PUT","POST","DELETE"],"AllowedHeader":["*"],"ExposeHeader":["ETag"],"MaxAgeSeconds":3000}]}'
               echo "CORS set on ente-photos"
           resources:
             requests:
