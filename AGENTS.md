@@ -527,6 +527,8 @@ with `kustomize.toolkit.fluxcd.io/prune: disabled`):
       so a crafted link or a site racing a popup can't plant anything; codes are typed only
       for the email being confirmed. Never relax that. Also the branding: RPCU logo instead of Ente's wordmark, login panel (RPCU
       colours and raccoon, Ente's selling points hidden), tab title.
+      No plan page after sign-up (everyone has 200 GB): `/plan` goes to the gallery and
+      Ente's `justSignedUp` flag is dropped.
     - `style.css`: RPCU palette (homepage's) with an Immich-like feel. Only Ente's theme
       variables (`--mui-palette-*`, and `--auth-ui-*` of the login screens, set by Ente
       through a generated class, so overridden on `:root *` with `!important`), MUI's `Mui*` classes and `rpcu-*` classes:
