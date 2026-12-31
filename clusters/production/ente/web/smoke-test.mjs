@@ -9,7 +9,11 @@
 //
 // Exit 0 and "all good", or the failed checks. Screenshots of the login and
 // "set your master password" screens, light and dark, go to the shots dir.
-import puppeteer from "puppeteer-core";
+import { createRequire } from "node:module";
+
+// puppeteer-core is installed in the current directory (see above), not next
+// to this file.
+const puppeteer = createRequire(`${process.cwd()}/`)("puppeteer-core");
 
 const WEB = "https://photos.rpcu.io";
 const EMAIL = "smoke-test@rpcu.invalid";
@@ -63,12 +67,18 @@ for (const scheme of ["light", "dark"]) {
     panel: !!document.querySelector(".rpcu-auth-panel"),
     accent: getComputedStyle(document.documentElement).getPropertyValue("--mui-palette-accent-main").trim(),
     css: [...document.styleSheets].some((s) => (s.href || "").endsWith("/rpcu/style.css")),
+    markWidth: document.querySelector(".rpcu-wordmark")?.getBoundingClientRect().width || 0,
+    sellingPoints: /10 GB free|No ads, no spying|Independently audited/.test(document.body.innerText),
+    green: [...document.querySelectorAll("a, button")].some((e) => /rgb\(8, 194, 37\)|rgb\(29, 185, 84\)/.test(getComputedStyle(e).color + getComputedStyle(e).backgroundColor)),
   }));
   check(brand.css, `${scheme}: RPCU stylesheet loaded`);
   check(/RPCU Photos/.test(brand.title), `${scheme}: tab title "${brand.title}"`);
   check(brand.mark && !brand.enteMark, `${scheme}: RPCU logo instead of Ente's`);
+  check(brand.markWidth > 60, `${scheme}: "RPCU Photos" name shown next to the logo`);
+  check(!brand.sellingPoints, `${scheme}: Ente's selling points ("10 GB free forever"…) hidden`);
   check(brand.panel, `${scheme}: side panel in RPCU colours`);
   check(["#2a4984", "#43b2e5"].includes(brand.accent), `${scheme}: RPCU accent colour (${brand.accent})`);
+  check(!brand.green, `${scheme}: no Ente green left on links and buttons`);
   if (shots) await page.screenshot({ path: `${shots}/signup-${scheme}.png` });
 
   // 4. "Use another RPCU account" goes to the account picker and back.
@@ -77,6 +87,26 @@ for (const scheme of ["light", "dark"]) {
   await page.waitForFunction(() => location.pathname.startsWith("/signup"), { timeout: 20000 }).catch(() => {});
   await new Promise((r) => setTimeout(r, 1500));
   check(trips[0] === "switch", `${scheme}: switch account goes through Zitadel's picker (trips: ${trips.join(",")})`);
+  await page.close();
+}
+
+// 5. A crafted link cannot plant an email: it is ignored and the page asks
+//    the RPCU login instead.
+{
+  const page = await browser.newPage();
+  await page.setRequestInterception(true);
+  const trips = [];
+  page.on("request", (req) => {
+    const url = new URL(req.url());
+    if (url.host !== "photos-code.rpcu.io") return req.continue();
+    trips.push(url.searchParams.get("next"));
+    req.respond({ status: 303, headers: { location: `${WEB}/signup#rpcu-email=${encodeURIComponent(EMAIL)}` } });
+  });
+  await page.goto(`${WEB}/signup#rpcu-email=planted%40rpcu.invalid`, { waitUntil: "networkidle2" });
+  await page.waitForSelector('input[name="email"].rpcu-locked', { timeout: 15000 }).catch(() => {});
+  const value = await page.$eval('input[name="email"]', (i) => i.value).catch(() => "");
+  check(value !== "planted@rpcu.invalid", "a crafted link cannot plant an email");
+  check(trips[0] === "signup" && value === EMAIL, `the RPCU login is asked instead (trips: ${trips.join(",")})`);
   await page.close();
 }
 await browser.close();

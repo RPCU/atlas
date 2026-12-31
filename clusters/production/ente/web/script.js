@@ -17,7 +17,9 @@
 // The email is kept in memory for the current visit only (plus 10 minutes in
 // sessionStorage to survive the jump from login to /signup), so a logout or
 // another Zitadel account always shows the right one. Values arrive in the
-// URL fragment, which never reaches a server, and are removed at once.
+// URL fragment, which never reaches a server, and are removed at once. They
+// are only accepted within two minutes of a trip this page started: a crafted
+// link with #rpcu-email= or #rpcu-code= is ignored.
 // Automatic trips: at most one per kind per minute, then a button.
 //
 // Branding (with web/style.css): Ente's wordmark becomes the RPCU logo, the
@@ -45,6 +47,7 @@
     codePage: "https://photos-code.rpcu.io/login?next=",
     api: "https://photos-api.rpcu.io",
     tripEvery: 60_000,
+    tripValid: 2 * 60_000,
     signupWindow: 10 * 60_000,
   };
 
@@ -56,11 +59,26 @@
     del: (k) => { try { sessionStorage.removeItem(k); } catch { /* private mode */ } },
   };
 
-  // #name=value: read once, then gone from the address.
-  const takeFragment = (name) => {
+  // Each trip to the code page leaves a mark; what comes back is accepted
+  // only if one of the expected marks is fresh, and that mark is used up.
+  const leave = (next) => store.set(`rpcu-sent-${next}`, String(Date.now()));
+  const cameBackFrom = (kinds) => {
+    let ok = false;
+    for (const k of kinds) {
+      const at = Number(store.get(`rpcu-sent-${k}`) || 0);
+      if (Date.now() - at < RPCU.tripValid) ok = true;
+      store.del(`rpcu-sent-${k}`);
+    }
+    return ok;
+  };
+
+  // #name=value: read once, then gone from the address; null unless it comes
+  // back from one of our own trips.
+  const takeFragment = (name, kinds) => {
     const value = new URLSearchParams(location.hash.slice(1)).get(name);
-    if (value !== null) history.replaceState(history.state, "", location.pathname + location.search);
-    return value;
+    if (value === null) return null;
+    history.replaceState(history.state, "", location.pathname + location.search);
+    return cameBackFrom(kinds) ? value : null;
   };
 
   // One automatic trip per kind per minute; false means "show a button".
@@ -68,6 +86,7 @@
     const key = `rpcu-trip-${next}`;
     if (Date.now() - Number(store.get(key) || 0) < RPCU.tripEvery) return false;
     store.set(key, String(Date.now()));
+    leave(next);
     location.assign(RPCU.codePage + next);
     return true;
   };
@@ -98,6 +117,7 @@
     a.href = RPCU.codePage + next;
     a.textContent = label;
     a.className = plain ? "rpcu-link" : "rpcu-button";
+    a.addEventListener("click", () => leave(next));
     near.parentElement.insertBefore(a, after ? near.nextSibling : near);
   };
 
@@ -107,7 +127,7 @@
   let justBack = false; // came back from the RPCU login on this page
 
   const takeEmail = () => {
-    const fresh = takeFragment("rpcu-email");
+    const fresh = takeFragment("rpcu-email", ["login", "switch", "signup"]);
     if (fresh) {
       confirmed = fresh;
       justBack = true;
@@ -176,7 +196,7 @@
   };
 
   const onVerify = () => {
-    const fresh = takeFragment("rpcu-code");
+    const fresh = takeFragment("rpcu-code", ["verify"]);
     if (fresh && /^\d{6}$/.test(fresh)) store.set("rpcu-code", fresh);
     const first = document.querySelector("form input");
     if (!first) return; // not drawn yet
@@ -190,6 +210,20 @@
   };
 
   // --- branding --------------------------------------------------------------
+
+  // Ente's selling points on the login panel ("10 GB free forever"…) do not
+  // apply here. Found by shape, in any language: a list of rows that each
+  // start with an icon.
+  const hideChecklist = (panel, wordmark) => {
+    for (const el of panel.querySelectorAll("*")) {
+      const rows = [...el.children];
+      if (
+        rows.length >= 2 &&
+        !el.contains(wordmark) &&
+        rows.every((r) => r.querySelector("svg") && r.textContent.trim())
+      ) el.classList.add("rpcu-hidden");
+    }
+  };
 
   const brand = () => {
     for (const svg of document.querySelectorAll(`${ENTE.wordmark}:not(.rpcu-hidden)`)) {
@@ -208,6 +242,7 @@
           if (el.getBoundingClientRect().width < innerWidth * 0.7) {
             el.classList.add("rpcu-auth-panel");
             for (const art of el.querySelectorAll(ENTE.authArt)) art.classList.add("rpcu-hidden");
+            hideChecklist(el, svg);
           }
           break;
         }

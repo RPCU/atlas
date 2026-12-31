@@ -32,3 +32,5 @@ s#"create_account":"[^"]*"#"create_account":"Set master password"#
 s#"auth_existing_account_prompt":"[^"]*"#"auth_existing_account_prompt":"Already set your master password?"#
 s#"signup_to_join_album":"[^"]*"#"signup_to_join_album":"Log in with RPCU to join the album"#
 s#"login":"[^"]*"#"login":"Log in"#
+s#"photos_auth_headline":"[^"]*"#"photos_auth_headline":"Your photos, at home on RPCU"#
+s#"photos_auth_subtitle":"[^"]*"#"photos_auth_subtitle":"End-to-end encrypted. Only your master password opens them."#
