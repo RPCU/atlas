@@ -14,7 +14,14 @@ s#"forgot_password":"[^"]*"#"forgot_password":"Forgot master password"#
 s#"pick_password_hint":"[^"]*"#"pick_password_hint":"Your RPCU account confirmed your email. Now choose your master password: it encrypts your photos on this device, before they are uploaded."#
 s#"pick_password_caution":"[^"]*"#"pick_password_caution":"Nobody stores your master password, not even RPCU. If you forget it, <strong>only your recovery key </strong>can bring your photos back."#
 s#"recovery_key_description":"[^"]*"#"recovery_key_description":"If you forget your master password, this key is the only way to recover your photos."#
-s#"auth_check_inbox":"[^"]*"#"auth_check_inbox":"Confirm with RPCU"#
-s#"auth_verification_code_sent_to":"[^"]*"#"auth_verification_code_sent_to":"Sign in with your RPCU account to get the code for <a>{{email}}</a>"#
-s#"check_inbox_hint":"[^"]*"#"check_inbox_hint":"The code proves this email belongs to your RPCU account."#
+s#"auth_check_inbox":"[^"]*"#"auth_check_inbox":"Confirming with RPCU"#
+s#"auth_verification_code_sent_to":"[^"]*"#"auth_verification_code_sent_to":"Checking <a>{{email}}</a> with your RPCU account. This takes a second."#
+s#"check_inbox_hint":"[^"]*"#"check_inbox_hint":"Your RPCU account proves this email is yours."#
 s#"verification_code":"[^"]*"#"verification_code":"RPCU code"#
+s#"auth_signup_subtitle":"[^"]*"#"auth_signup_subtitle":"Your RPCU account confirmed your email. Now choose the master password that encrypts your photos."#
+s#"auth_email_label":"[^"]*"#"auth_email_label":"Email of your RPCU account"#
+s#"auth_password_placeholder":"[^"]*"#"auth_password_placeholder":"Your master password"#
+s#"auth_confirm_password_placeholder":"[^"]*"#"auth_confirm_password_placeholder":"Repeat your master password"#
+s#"auth_strong_password_placeholder":"[^"]*"#"auth_strong_password_placeholder":"Choose a strong master password"#
+s#"auth_password_recovery_warning":"[^"]*"#"auth_password_recovery_warning":"Nobody stores your master password, not even RPCU. If you forget it, only your recovery key brings your account back."#
+s#"auth_login_subtitle":"[^"]*"#"auth_login_subtitle":"Your email and your master password."#
