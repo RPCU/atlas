@@ -1,6 +1,7 @@
 // Browser check of the RPCU layer on photos.rpcu.io (not deployed; run it
 // after any change to web/ or an Ente upgrade). The code page is simulated:
-// its redirects are answered here with a test email that has no account, so
+// its redirects are answered here (sending the trip token back, like the real
+// one) with a test email that has no account, so
 // no Zitadel login is needed and nothing is created.
 //
 //   cd "$(mktemp -d)" && npm i -s puppeteer-core@24 && \
@@ -35,7 +36,7 @@ for (const scheme of ["light", "dark"]) {
     trips.push(next);
     const back = { login: "/login", switch: "/login", signup: "/signup" }[next];
     if (!back) return req.abort();
-    req.respond({ status: 303, headers: { location: `${WEB}${back}#rpcu-email=${encodeURIComponent(EMAIL)}` } });
+    req.respond({ status: 303, headers: { location: `${WEB}${back}#rpcu-email=${encodeURIComponent(EMAIL)}&rpcu-s=${url.searchParams.get("s")}` } });
   });
 
   // 1. The home page goes through the RPCU login first.
@@ -100,9 +101,9 @@ for (const scheme of ["light", "dark"]) {
     const url = new URL(req.url());
     if (url.host !== "photos-code.rpcu.io") return req.continue();
     trips.push(url.searchParams.get("next"));
-    req.respond({ status: 303, headers: { location: `${WEB}/signup#rpcu-email=${encodeURIComponent(EMAIL)}` } });
+    req.respond({ status: 303, headers: { location: `${WEB}/signup#rpcu-email=${encodeURIComponent(EMAIL)}&rpcu-s=${url.searchParams.get("s")}` } });
   });
-  await page.goto(`${WEB}/signup#rpcu-email=planted%40rpcu.invalid`, { waitUntil: "networkidle2" });
+  await page.goto(`${WEB}/signup#rpcu-email=planted%40rpcu.invalid&rpcu-s=00000000-0000-4000-8000-000000000000`, { waitUntil: "networkidle2" });
   await page.waitForSelector('input[name="email"].rpcu-locked', { timeout: 15000 }).catch(() => {});
   const value = await page.$eval('input[name="email"]', (i) => i.value).catch(() => "");
   check(value !== "planted@rpcu.invalid", "a crafted link cannot plant an email");
