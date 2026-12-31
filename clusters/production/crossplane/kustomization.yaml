@@ -27,6 +27,7 @@ resources:
   - oidc-airtrail.yaml
   - oidc-twenty.yaml
   - oidc-vaultwarden.yaml
+  - oidc-ente-code.yaml
   - oidc-omnibus.yaml
   - oidc-komga.yaml
   - oidc-garage.yaml

@@ -1,0 +1,96 @@
+namespace: ente
+resources:
+  - ../base
+images:
+  # Same MAJOR version as the running cluster or newer (kubectl get cluster -A)
+  - name: postgres
+    newName: ghcr.io/cloudnative-pg/postgresql
+    newTag: 19.0-system-trixie
+patches:
+  - patch: |
+      apiVersion: batch/v1
+      kind: CronJob
+      metadata:
+        name: postgres-backup
+      spec:
+        schedule: '10 3 * * *'
+        jobTemplate:
+          spec:
+            template:
+              spec:
+                initContainers:
+                  - name: dump
+                    env:
+                      - name: PGHOST
+                        value: ente-postgres-rw
+                      - name: PGDATABASE
+                        value: ente
+                      - name: PGUSER
+                        valueFrom:
+                          secretKeyRef:
+                            name: ente-db
+                            key: username
+                      - name: PGPASSWORD
+                        valueFrom:
+                          secretKeyRef:
+                            name: ente-db
+                            key: password
+                containers:
+                  - name: restic
+                    env:
+                      - name: RESTIC_REPOSITORY
+                        value: s3:https://garage.rpcu.io:3943/rpcu-backups/postgres-ente
+  - patch: |
+      apiVersion: batch/v1
+      kind: CronJob
+      metadata:
+        name: postgres-restore
+      spec:
+        jobTemplate:
+          spec:
+            template:
+              spec:
+                initContainers:
+                  - name: fetch
+                    env:
+                      - name: PGDATABASE
+                        value: ente
+                      - name: RESTIC_REPOSITORY
+                        value: s3:https://garage.rpcu.io:3943/rpcu-backups/postgres-ente
+                  - name: dump-current
+                    env:
+                      - name: PGHOST
+                        value: ente-postgres-rw
+                      - name: PGDATABASE
+                        value: ente
+                      - name: PGUSER
+                        valueFrom:
+                          secretKeyRef:
+                            name: ente-db
+                            key: username
+                      - name: PGPASSWORD
+                        valueFrom:
+                          secretKeyRef:
+                            name: ente-db
+                            key: password
+                  - name: save-current
+                    env:
+                      - name: RESTIC_REPOSITORY
+                        value: s3:https://garage.rpcu.io:3943/rpcu-backups/postgres-ente
+                containers:
+                  - name: restore
+                    env:
+                      - name: PGHOST
+                        value: ente-postgres-rw
+                      - name: PGDATABASE
+                        value: ente
+                      - name: PGUSER
+                        valueFrom:
+                          secretKeyRef:
+                            name: ente-db
+                            key: username
+                      - name: PGPASSWORD
+                        valueFrom:
+                          secretKeyRef:
+                            name: ente-db
+                            key: password

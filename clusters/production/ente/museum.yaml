@@ -1,0 +1,169 @@
+# museum, Ente's server, at photos-api.rpcu.io (the phone and desktop apps'
+# "custom server"). Settings here; secrets come in as ENTE_* variables (viper:
+# ENTE_ + the key with "." and "-" as "_"), which win over the image's own
+# local.yaml and its development keys.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ente-museum
+data:
+  museum.yaml: |
+    db:
+      host: ente-postgres-rw
+      port: 5432
+      name: ente
+      user: ente
+      sslmode: require
+    s3:
+      # Garage behind the public gateway, HTTPS, bucket in the path. Clients
+      # receive this address in every signed URL; museum reaches it through the
+      # gateway's in-cluster address (hostAliases below).
+      are_local_buckets: false
+      use_path_style_urls: true
+      b2-eu-cen:
+        endpoint: photos-s3.rpcu.io
+        region: garage
+        bucket: ente-photos
+    apps:
+      public-albums: https://photos-albums.rpcu.io
+      accounts: https://photos-accounts.rpcu.io
+    webauthn:
+      # Passkeys are handled by the accounts app.
+      rpid: photos-accounts.rpcu.io
+      rporigins:
+        - https://photos-accounts.rpcu.io
+    internal:
+      # No admin: without this, the first account to sign up would get the admin
+      # API (delete users, disable 2FA...). Storage is set by maintenance.yaml.
+      # To give someone admin, put their user ID here.
+      admin: -1
+      # Sign-ups stay open: codes are only shown on photos-code.rpcu.io, to the
+      # Zitadel user who owns the (verified) email. No SMTP on purpose.
+      disable-registration: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ente-museum
+  labels:
+    app: ente-museum
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ente-museum
+  template:
+    metadata:
+      labels:
+        app: ente-museum
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # Keep museum's own S3 calls (checking uploads, deleting) inside the
+      # cluster: the public gateway's address.
+      hostAliases:
+        - ip: 172.16.255.10
+          hostnames:
+            - photos-s3.rpcu.io
+      securityContext:
+        runAsUser: 65534
+        runAsGroup: 65534
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: museum
+          image: ghcr.io/ente/server:0ff1d2c49460a197e041035aceab44a4a1b1a132
+          workingDir: /
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: GIT_COMMIT
+              value: 0ff1d2c49460a197e041035aceab44a4a1b1a132
+            - name: ENTE_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ente-db
+                  key: password
+            - name: ENTE_KEY_ENCRYPTION
+              valueFrom:
+                secretKeyRef:
+                  name: ente-keys
+                  key: encryption
+            - name: ENTE_KEY_HASH
+              valueFrom:
+                secretKeyRef:
+                  name: ente-keys
+                  key: hash
+            - name: ENTE_JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: ente-keys
+                  key: jwt
+            - name: ENTE_S3_B2_EU_CEN_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: ente-garage
+                  key: accessKeyId
+            - name: ENTE_S3_B2_EU_CEN_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: ente-garage
+                  key: secretAccessKey
+          ports:
+            - name: http
+              containerPort: 8080
+          resources:
+            requests:
+              memory: 128Mi
+              cpu: 20m
+            limits:
+              memory: 1Gi
+          startupProbe:
+            # Migrations run before it listens.
+            httpGet:
+              path: /ping
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /ping
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /ping
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 5
+          volumeMounts:
+            - name: config
+              mountPath: /museum.yaml
+              subPath: museum.yaml
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: config
+          configMap:
+            name: ente-museum
+        - name: tmp
+          emptyDir:
+            sizeLimit: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ente-museum
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+  selector:
+    app: ente-museum

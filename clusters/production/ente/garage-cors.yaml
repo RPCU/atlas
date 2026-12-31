@@ -1,0 +1,58 @@
+# Lets the web apps upload and download from the browser (the phone apps need no
+# CORS). Garage's admin API, from inside the namespace. Idempotent: Flux
+# recreates the Job when this file changes (force).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ente-garage-cors
+  annotations:
+    kustomize.toolkit.fluxcd.io/force: enabled
+spec:
+  backoffLimit: 10
+  template:
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsUser: 100
+        runAsGroup: 101
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: cors
+          image: curlimages/curl:8.24.0
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: GARAGE_ADMIN_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: ente-garage
+                  key: adminToken
+          command:
+            - sh
+            - -ec
+            - |
+              A=http://ente-garage:3903
+              until curl -sf "$A/health" >/dev/null; do sleep 5; done
+              id=$(curl -sf -H "Authorization: Bearer $GARAGE_ADMIN_TOKEN" \
+                "$A/v2/GetBucketInfo?globalAlias=ente-photos" \
+                | grep -o '"id": *"[0-9a-f]\{64\}"' | head -1 | grep -o '[0-9a-f]\{64\}')
+              [ -n "$id" ]
+              curl -sf -o /dev/null -X POST \
+                -H "Authorization: Bearer $GARAGE_ADMIN_TOKEN" \
+                -H 'Content-Type: application/json' \
+                "$A/v2/UpdateBucket?id=$id" \
+                -d '{"corsRules":[{"AllowedOrigin":["https://photos.rpcu.io","https://photos-albums.rpcu.io"],"AllowedMethod":["GET","HEAD","PUT","POST","DELETE"],"AllowedHeader":["*"],"ExposeHeader":["ETag"],"MaxAgeSeconds":3000}]}'
+              echo "CORS set on ente-photos"
+          resources:
+            requests:
+              memory: 16Mi
+              cpu: 10m
+            limits:
+              memory: 64Mi

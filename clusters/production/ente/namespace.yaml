@@ -1,0 +1,8 @@
+kind: Namespace
+apiVersion: v1
+metadata:
+  name: ente
+  annotations:
+    # Keep the namespace (database, photos, keys) even if the ente dir is
+    # removed from Git, like the other app namespaces.
+    kustomize.toolkit.fluxcd.io/prune: disabled
