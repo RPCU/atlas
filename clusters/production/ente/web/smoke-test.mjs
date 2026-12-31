@@ -93,7 +93,8 @@ for (const scheme of ["light", "dark"]) {
       .t-green{background-color:#08C225}.t-frame{--photos-gallery-frame:#161616;--mui-palette-background-paper:#212121}</style>
       <div class="t-frame"><nav><button class="t-rail MuiButton-root MuiButton-contained"><svg width="24" height="24"></svg></button>
       <button class="t-rail MuiButton-root MuiButton-contained MuiButton-colorSecondary"><svg width="24" height="24"></svg></button></nav>
-      <button class="t-green MuiButton-root MuiButton-contained">Upload</button></div>`;
+      <button class="t-green MuiButton-root MuiButton-contained">Upload</button>
+      <div data-sidebar-subscription><button class="t-plan">›</button></div></div>`;
     document.body.append(box);
     await new Promise((r) => setTimeout(r, 300));
     const [logo, rail] = box.querySelectorAll(".t-rail");
@@ -107,10 +108,12 @@ for (const scheme of ["light", "dark"]) {
       upload: getComputedStyle(box.querySelector(".t-green")).backgroundColor,
       frame: frame.getPropertyValue("--photos-gallery-frame").trim(),
       paper: frame.getPropertyValue("--mui-palette-background-paper").trim(),
+      planClick: box.querySelector(".t-plan").getBoundingClientRect().width,
     };
     box.remove();
     return out;
   });
+  check(gallery.planClick === 0, `${scheme}: settings storage card does not open the plan picker`);
   check(gallery.icon >= 20, `${scheme}: gallery menu icons fit in their button (${gallery.icon}px of 24 inside)`);
   check(gallery.logo, `${scheme}: RPCU logo at the top of the gallery menu`);
   check(!/rgb\(8, 194, 37\)/.test(gallery.upload), `${scheme}: hardcoded green buttons recoloured (${gallery.upload})`);

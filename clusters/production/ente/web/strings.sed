@@ -34,3 +34,5 @@ s#"signup_to_join_album":"[^"]*"#"signup_to_join_album":"Log in with RPCU to joi
 s#"login":"[^"]*"#"login":"Log in"#
 s#"photos_auth_headline":"[^"]*"#"photos_auth_headline":"Your photos, at home on RPCU"#
 s#"photos_auth_subtitle":"[^"]*"#"photos_auth_subtitle":"End-to-end encrypted. Only your master password opens them."#
+s#"subscription_info_free":"[^"]*"#"subscription_info_free":"Storage provided by RPCU"#
+s#"subscription_info_storage_quota_exceeded":"[^"]*"#"subscription_info_storage_quota_exceeded":"Your storage is full. Ask an RPCU admin for more space."#

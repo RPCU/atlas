@@ -46,6 +46,7 @@
     authArt: 'img[src$="/images/auth-ducky.svg"], canvas', // the duck, still and animated
     title: /\bEnte Photos\b|^Ente\b/,
     planPath: /^\/plan(\.html)?\/?$/, // shown once after sign-up
+    managePlan: "Manage subscription", // settings search entry (manage_plan), English only
     justSignedUp: "justSignedUp", // localStorage flag that sends there
   };
   const RPCU = {
@@ -284,6 +285,13 @@
   // found by colour so it survives updates. Each element is checked once.
   const enteGreens = new Set(["rgb(8, 194, 37)", "rgb(7, 174, 33)", "rgb(6, 157, 30)", "rgb(7, 168, 32)"]);
   const seen = new WeakSet();
+  // The settings search also offers Ente's plan picker: leave it out.
+  const hidePlans = () => {
+    for (const el of document.querySelectorAll('[role="option"], li, .MuiMenuItem-root')) {
+      if (el.textContent.trim() === ENTE.managePlan) el.classList.add("rpcu-hidden");
+    }
+  };
+
   const recolour = () => {
     for (const el of document.querySelectorAll("button, a, [role=button]")) {
       if (seen.has(el)) continue;
@@ -301,6 +309,7 @@
 
   const brand = () => {
     recolour();
+    hidePlans();
     for (const svg of document.querySelectorAll(`${ENTE.wordmark}:not(.rpcu-hidden)`)) {
       svg.classList.add("rpcu-hidden");
       const mark = document.createElement("span");

@@ -57,6 +57,7 @@ colorSchemeSelector:"class"|style.css (light/dark classes on <html>)
 --auth-ui-primary|style.css (login screens' own colour variables)
 --auth-ui-link|style.css (login screens' link colour)
 --photos-gallery-frame|style.css (gallery wrapper colour, forced to RPCU colours)
+data-sidebar-subscription|style.css (settings storage card, plan picker click hidden)
 "justSignedUp"|script.js ENTE.justSignedUp (flag that opens the plan page)
 "/plan"|script.js ENTE.planPath (plan page after sign-up, skipped)
 HOOKS

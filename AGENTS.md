@@ -529,7 +529,10 @@ with `kustomize.toolkit.fluxcd.io/prune: disabled`):
       colours and raccoon, Ente's selling points hidden and replaced by a link to the apps'
       setup guide, docs.rpcu.io `services/ente-photos`), tab title.
       No plan page after sign-up (everyone has 200 GB): `/plan` goes to the gallery and
-      Ente's `justSignedUp` flag is dropped.
+      Ente's `justSignedUp` flag is dropped. Nor anywhere else: the settings storage card
+      (`[data-sidebar-subscription]`) shows usage only, its plan picker click is hidden
+      (style.css), the settings search drops "Manage subscription" (script.js), and the
+      free-plan and quota texts say RPCU gives the storage (strings.sed).
     - `style.css`: RPCU palette (homepage's) with an Immich-like feel. Only Ente's theme
       variables (`--mui-palette-*`, and `--auth-ui-*` of the login screens, set by Ente
       through a generated class, so overridden on `:root *` with `!important`), MUI's `Mui*` classes and `rpcu-*` classes:
