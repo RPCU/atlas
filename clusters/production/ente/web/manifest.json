@@ -1,0 +1,13 @@
+{
+  "name": "RPCU Photos",
+  "short_name": "Photos",
+  "description": "Your photos, end-to-end encrypted, on RPCU",
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#101728",
+  "background_color": "#101728",
+  "icons": [
+    { "src": "/rpcu/touch-icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "/rpcu/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
