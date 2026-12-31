@@ -520,9 +520,11 @@ with `kustomize.toolkit.fluxcd.io/prune: disabled`):
       (`?next=verify`) types the code in. "Use another RPCU account" = `?next=switch`
       (Zitadel's account picker). The email lives in memory for the visit only, so a logout or
       another Zitadel account always shows the right one. At most one automatic trip a minute,
-      then a button. Email and code arrive in the URL fragment and are accepted only within
-      2 minutes of a trip the page started (a crafted `#rpcu-email=` link is ignored); never
-      relax that. Also the branding: RPCU logo instead of Ente's wordmark, login panel (RPCU
+      then a button (always the button when the browser blocks site storage). Email and code
+      arrive in the URL fragment and are accepted only with the random token of a trip the
+      page started in the last 2 minutes (`?s=` → `#rpcu-s=`, checked by the code page too),
+      so a crafted link or a site racing a popup can't plant anything; codes are typed only
+      for the email being confirmed. Never relax that. Also the branding: RPCU logo instead of Ente's wordmark, login panel (RPCU
       colours and raccoon, Ente's selling points hidden), tab title.
     - `style.css`: RPCU palette (homepage's) with an Immich-like feel. Only Ente's theme
       variables (`--mui-palette-*`, and `--auth-ui-*` of the login screens, set by Ente
@@ -932,7 +934,7 @@ KV-v2 mount `secrets-production`). Paths in use:
 | vaultwarden       | 1.38.0-alpine                             | `clusters/production/vaultwarden/deploy.yaml`                                                             |
 | glance            | v0.8.8                                    | `clusters/production/glance/deploy.yaml`                                                                  |
 | ente server / web | commit `0ff1d2c4` / `57ff8552`            | `clusters/production/ente/{museum,web}.yaml`                                                              |
-| ente-code         | `7d41ccff` (RPCU/ente-code)               | `clusters/production/ente/code.yaml`                                                                      |
+| ente-code         | `063c0539` (RPCU/ente-code)               | `clusters/production/ente/code.yaml`                                                                      |
 | garage (ente)     | v2.6.0                                    | `clusters/production/ente/garage.yaml`                                                                    |
 
 Crossplane / provider-zitadel / kgateway / cert-manager versions are pinned in

@@ -59,35 +59,56 @@
     del: (k) => { try { sessionStorage.removeItem(k); } catch { /* private mode */ } },
   };
 
-  // Each trip to the code page leaves a mark; what comes back is accepted
-  // only if one of the expected marks is fresh, and that mark is used up.
-  const leave = (next) => store.set(`rpcu-sent-${next}`, String(Date.now()));
-  const cameBackFrom = (kinds) => {
+  // Can this browser keep a mark between pages? If not (site storage
+  // blocked), never travel on our own: it would loop.
+  const canStore = (() => {
+    try {
+      sessionStorage.setItem("rpcu-probe", "1");
+      sessionStorage.removeItem("rpcu-probe");
+      return true;
+    } catch {
+      return false;
+    }
+  })();
+
+  // Each trip carries a random token (?s=) that the code page sends back
+  // (#rpcu-s=). What comes back is accepted only with the token of a trip of
+  // an expected kind started less than two minutes ago; tokens are used up.
+  // So neither a crafted link nor another site racing a popup can plant an
+  // email or a code.
+  const leave = (next) => {
+    const token = crypto.randomUUID();
+    store.set(`rpcu-sent-${next}`, JSON.stringify({ token, at: Date.now() }));
+    return `${RPCU.codePage}${next}&s=${token}`;
+  };
+  const cameBackFrom = (kinds, token) => {
     let ok = false;
     for (const k of kinds) {
-      const at = Number(store.get(`rpcu-sent-${k}`) || 0);
-      if (Date.now() - at < RPCU.tripValid) ok = true;
+      try {
+        const mark = JSON.parse(store.get(`rpcu-sent-${k}`) || "null");
+        if (mark && token && mark.token === token && Date.now() - mark.at < RPCU.tripValid) ok = true;
+      } catch { /* ignore */ }
       store.del(`rpcu-sent-${k}`);
     }
     return ok;
   };
 
-  // #name=value: read once, then gone from the address; null unless it comes
-  // back from one of our own trips.
-  const takeFragment = (name, kinds) => {
-    const value = new URLSearchParams(location.hash.slice(1)).get(name);
-    if (value === null) return null;
+  // Our fragment (#rpcu-…): read once, then gone from the address; null
+  // unless it answers one of our own trips.
+  const takeFragment = (kinds) => {
+    const params = new URLSearchParams(location.hash.slice(1));
+    if (![...params.keys()].some((k) => k.startsWith("rpcu-"))) return null;
     history.replaceState(history.state, "", location.pathname + location.search);
-    return cameBackFrom(kinds) ? value : null;
+    return cameBackFrom(kinds, params.get("rpcu-s")) ? params : null;
   };
 
   // One automatic trip per kind per minute; false means "show a button".
   const trip = (next) => {
+    if (!canStore) return false;
     const key = `rpcu-trip-${next}`;
     if (Date.now() - Number(store.get(key) || 0) < RPCU.tripEvery) return false;
     store.set(key, String(Date.now()));
-    leave(next);
-    location.assign(RPCU.codePage + next);
+    location.assign(leave(next));
     return true;
   };
 
@@ -117,7 +138,8 @@
     a.href = RPCU.codePage + next;
     a.textContent = label;
     a.className = plain ? "rpcu-link" : "rpcu-button";
-    a.addEventListener("click", () => leave(next));
+    // The token is made when clicked (the click runs before the navigation).
+    a.addEventListener("click", () => { a.href = leave(next); });
     near.parentElement.insertBefore(a, after ? near.nextSibling : near);
   };
 
@@ -127,7 +149,7 @@
   let justBack = false; // came back from the RPCU login on this page
 
   const takeEmail = () => {
-    const fresh = takeFragment("rpcu-email", ["login", "switch", "signup"]);
+    const fresh = takeFragment(["login", "switch", "signup"])?.get("rpcu-email");
     if (fresh) {
       confirmed = fresh;
       justBack = true;
@@ -136,6 +158,7 @@
 
   const stop = (e) => e.preventDefault();
   const lock = (input, email) => {
+    store.set("rpcu-confirming", email); // /verify only types codes for it
     if (input.value !== email) type(input, email);
     input.readOnly = true;
     input.tabIndex = -1;
@@ -195,16 +218,27 @@
     if (referral) fieldBlock(referral).classList.add("rpcu-hidden");
   };
 
+  // The code from the RPCU login, kept in memory until the form is drawn.
+  let pendingCode = null;
+
   const onVerify = () => {
-    const fresh = takeFragment("rpcu-code", ["verify"]);
-    if (fresh && /^\d{6}$/.test(fresh)) store.set("rpcu-code", fresh);
+    const back = takeFragment(["verify"]);
+    if (back) {
+      const code = back.get("rpcu-code");
+      // Only for the address being confirmed: with several RPCU accounts,
+      // never spend one of Ente's limited tries on another account's code.
+      if (code && /^\d{6}$/.test(code) && back.get("rpcu-email") === store.get("rpcu-confirming")) {
+        pendingCode = code;
+      }
+    }
     const first = document.querySelector("form input");
     if (!first) return; // not drawn yet
-    const code = store.get("rpcu-code");
-    if (code) {
-      store.del("rpcu-code");
-      type(first, code);
-    } else if (!trip("verify")) {
+    if (pendingCode) {
+      type(first, pendingCode);
+      pendingCode = null;
+    } else if (!back && !trip("verify")) {
+      link("rpcu-button", "Log in with RPCU to get your code", "verify", fieldBlock(first));
+    } else if (back) {
       link("rpcu-button", "Log in with RPCU to get your code", "verify", fieldBlock(first));
     }
   };
@@ -262,6 +296,7 @@
     if (ENTE.verifyPath.test(path)) return onVerify();
     if (email && document.querySelector(ENTE.confirmField)) return onSignup(email);
     if (email && ENTE.loginPath.test(path)) return onLogin(email);
+    pendingCode = null;
     if (!ENTE.signupPath.test(path) && !ENTE.loginPath.test(path)) {
       confirmed = null; // left the login pages (signed in, logged out…): ask again next time
     }

@@ -29,7 +29,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: ente-code
-          image: zot.rpcu.io/public/ente-code:7d41ccff
+          image: zot.rpcu.io/public/ente-code:063c0539
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -42,8 +42,8 @@ spec:
               value: https://photos-code.rpcu.io
             - name: ENTE_CODE_OIDC_ISSUER
               value: https://rpcu-gabeck.eu1.zitadel.cloud
-            # Ente's web app: the only place ?next=signup|verify sends people
-            # back to (web/rpcu.js is the other half).
+            # Ente's web app: the only place hand-offs (?next=login, switch,
+            # signup, verify) send people back to (web/script.js is the other half).
             - name: ENTE_CODE_ENTE_WEB_URL
               value: https://photos.rpcu.io
             - name: ENTE_CODE_OIDC_CLIENT_ID
