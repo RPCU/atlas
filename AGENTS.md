@@ -525,8 +525,8 @@ with `kustomize.toolkit.fluxcd.io/prune: disabled`):
       relax that. Also the branding: RPCU logo instead of Ente's wordmark, login panel (RPCU
       colours and raccoon, Ente's selling points hidden), tab title.
     - `style.css`: RPCU palette (homepage's) with an Immich-like feel. Only Ente's theme
-      variables (`--mui-palette-*`, and `--auth-ui-*` of the login screens, set inline by
-      Ente so overridden with `!important`), MUI's `Mui*` classes and `rpcu-*` classes:
+      variables (`--mui-palette-*`, and `--auth-ui-*` of the login screens, set by Ente
+      through a generated class, so overridden on `:root *` with `!important`), MUI's `Mui*` classes and `rpcu-*` classes:
       never Ente's generated `css-xxxx` names.
     - `strings.sed`: English wording ("master password", "Log in with RPCU"), keys matched.
     - `prepare.sh` (init container): copies the apps, sets our API, applies the wording and
