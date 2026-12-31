@@ -55,21 +55,6 @@ spec:
     requests:
       storage: 5Gi
 ---
-# Before the split (data + metadata): delete once the move is confirmed.
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: ente-garage
-spec:
-  accessModes:
-    - ReadWriteOnce
-  resources:
-    requests:
-      # Grows with use (Cinder allows expansion). Each person may store 200 GB
-      # (maintenance.yaml): check `kubectl -n ente exec deploy/ente-garage --
-      # /garage status` and Ceph's free space before raising it.
-      storage: 100Gi
----
 apiVersion: apps/v1
 kind: Deployment
 metadata:
