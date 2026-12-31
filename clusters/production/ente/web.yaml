@@ -48,11 +48,12 @@ spec:
               done
               find /srv -name '*.js' -exec \
                 sed -i 's#ENTE_API_ORIGIN_PLACEHOLDER#https://photos-api.rpcu.io#g' {} +
-              # RPCU sends no email: say where the code is (English text; the
-              # clickable link is web/code-link.js).
-              find /srv -name '*.js' -exec sed -i \
-                -e 's#"Please check your inbox (and spam) to complete verification"#"No email is sent on RPCU: get your code at photos-code.rpcu.io"#g' \
-                -e 's#"We sent a verification code to <a>{{email}}</a>"#"Your code for <a>{{email}}</a> is at photos-code.rpcu.io"#g' {} +
+              # RPCU wording (sign-up confirmed with the RPCU account, master
+              # password): the English translation file only, found by keys
+              # that only it has with these exact texts.
+              find /srv -name '*.js' \
+                -exec grep -l '"auth_check_inbox":"Check your inbox"' {} + \
+                | while read -r f; do sed -i -f /rpcu/strings.sed "$f"; done
           resources:
             requests:
               memory: 32Mi
@@ -62,6 +63,9 @@ spec:
           volumeMounts:
             - name: srv
               mountPath: /srv
+            - name: conf
+              mountPath: /rpcu
+              readOnly: true
       containers:
         - name: nginx
           image: nginxinc/nginx-unprivileged:1.31.7-alpine

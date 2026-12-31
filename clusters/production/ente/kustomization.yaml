@@ -21,3 +21,4 @@ configMapGenerator:
       - default.conf=web/nginx.conf
       - headers.inc=web/headers.inc
       - code-link.js=web/code-link.js
+      - strings.sed=web/strings.sed
