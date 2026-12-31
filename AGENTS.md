@@ -512,6 +512,10 @@ with `kustomize.toolkit.fluxcd.io/prune: disabled`):
   - `web.yaml` + `web/` - photos, albums and accounts from `ghcr.io/ente/web:<commit>`:
     an init container copies them with the API address filled in; unprivileged nginx,
     read-only root, our `web/nginx.conf` (security headers, no CSP on purpose).
+    `web/code-link.js` (nginx `sub_filter` adds it to every page of the photos app): banners
+    on `/signup` + `/login` (separate Ente master password) and `/verify` (link to
+    `photos-code.rpcu.io`); the init container also rewrites the English "check your
+    inbox" strings (harmless no-op if upstream rewords them). Phone apps can't be changed.
   - `garage.yaml` - **Garage** v2.6 (own S3 store, user's choice over the shared Ceph
     S3: it must be public, phones upload to it directly). `--single-node --default-bucket`
     creates and checks the layout, bucket `ente-photos` and key from `ente-garage` at every
