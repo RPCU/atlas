@@ -1,6 +1,7 @@
 # Every 5 minutes, as the database owner (dollar quote `$do$`: Kubernetes turns
 # `$$` in a command into `$`):
-# - gives the code page's role SELECT on the five columns of otts it needs
+# - gives the code page's role CONNECT, schema USAGE and SELECT on the five
+#   columns of otts it needs
 #   (the table only exists once museum has run its migrations);
 # - gives every free account 200 GB (user's choice, 2026-12-31). Ente has no
 #   setting for it: a self-hosted account starts with 10 GB, and changing it
@@ -62,6 +63,9 @@ spec:
                 - |
                   DO $do$
                   BEGIN
+                    -- CNPG takes CONNECT away from PUBLIC.
+                    GRANT CONNECT ON DATABASE ente TO ente_code;
+                    GRANT USAGE ON SCHEMA public TO ente_code;
                     IF to_regclass('public.otts') IS NOT NULL THEN
                       GRANT SELECT (ott, app, expiration_time, creation_time, email_hash)
                         ON public.otts TO ente_code;
