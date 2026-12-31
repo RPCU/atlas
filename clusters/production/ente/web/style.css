@@ -205,3 +205,19 @@
   text-decoration: none;
 }
 .rpcu-link:hover { text-decoration: underline; }
+
+/* "Phone or desktop app? How to set it up" on the login panel. */
+.rpcu-apps-link {
+  position: relative;
+  z-index: 1;
+  display: inline-block;
+  margin-top: 20px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.14);
+  color: #fff !important;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.rpcu-apps-link:hover { background: rgb(255 255 255 / 0.22); }

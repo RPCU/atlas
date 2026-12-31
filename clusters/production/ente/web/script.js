@@ -50,6 +50,7 @@
   };
   const RPCU = {
     codePage: "https://photos-code.rpcu.io/login?next=",
+    appsGuide: "https://docs.rpcu.io/services/ente-photos#phone-and-desktop-apps",
     api: "https://photos-api.rpcu.io",
     tripEvery: 60_000,
     tripValid: 2 * 60_000,
@@ -264,6 +265,21 @@
     }
   };
 
+  // The apps' server setting is hidden (tap the welcome screen 7 times):
+  // point to the guide, where Ente's selling points were.
+  const appsLink = (panel) => {
+    if (panel.querySelector(".rpcu-apps-link")) return;
+    const a = document.createElement("a");
+    a.className = "rpcu-apps-link";
+    a.href = RPCU.appsGuide;
+    a.target = "_blank";
+    a.rel = "noopener";
+    a.textContent = "Phone or desktop app? How to set it up →";
+    const list = panel.querySelector(".rpcu-hidden:not(svg):not(img):not(canvas)");
+    if (list) list.after(a);
+    else panel.append(a);
+  };
+
   const brand = () => {
     for (const svg of document.querySelectorAll(`${ENTE.wordmark}:not(.rpcu-hidden)`)) {
       svg.classList.add("rpcu-hidden");
@@ -284,6 +300,7 @@
             el.classList.add("rpcu-auth-panel");
             for (const art of el.querySelectorAll(ENTE.authArt)) art.classList.add("rpcu-hidden");
             hideChecklist(el, svg);
+            appsLink(el);
           }
           break;
         }
