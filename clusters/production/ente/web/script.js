@@ -232,7 +232,7 @@
       mark.className = "rpcu-wordmark";
       mark.setAttribute("role", "img");
       mark.setAttribute("aria-label", "RPCU Photos");
-      mark.innerHTML = "RPCU&nbsp;<b>Photos</b>";
+      mark.innerHTML = "<span>RPCU <b>Photos</b></span>";
       mark.style.fontSize = `${Math.max(14, (Number(svg.getAttribute("height")) || 18) * 0.9)}px`;
       svg.after(mark);
       // The login screens' side panel: the first coloured box around the logo.

@@ -63,9 +63,9 @@
 }
 
 /* --- Login screens' own variables -------------------------------------
-   Ente sets them inline on the login frame (style="--auth-ui-…"), so only
-   !important wins. */
-[style*="--auth-ui-primary"] {
+   Ente sets them on the login frame through a generated class; set on every
+   element with !important, ours win whatever that class is called. */
+:root * {
   --auth-ui-primary: #2a4984 !important;
   --auth-ui-primary-hover: #1f396b !important;
   --auth-ui-primary-active: #1f396b !important;
@@ -75,7 +75,7 @@
   --auth-ui-fill: #f4f7fa !important;
   --auth-ui-stroke: #d5deea !important;
 }
-:root.dark [style*="--auth-ui-primary"] {
+:root.dark * {
   --auth-ui-primary: #2380b8 !important;
   --auth-ui-primary-hover: #2a90cc !important;
   --auth-ui-primary-active: #1f6fa0 !important;
