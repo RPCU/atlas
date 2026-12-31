@@ -3,7 +3,10 @@
 // (web/nginx.conf); wording in web/strings.sed. The other half is the code
 // page (RPCU/ente-code, `/login?next=signup|verify`).
 //
-// - /signup: first a trip through photos-code.rpcu.io (Zitadel). It comes back
+// - the sign-up form (on /signup, and on the home page, which swaps its login
+//   form for it without changing the address: recognised by its "confirm
+//   password" field): first a trip through photos-code.rpcu.io (Zitadel). It
+//   comes back to /signup
 //   with the verified email (#rpcu-email=), which is filled in and locked: the
 //   person only chooses the master password.
 // - /verify: Ente has just created a code. Another (silent, already signed
@@ -21,6 +24,10 @@
 
   const route = () => {
     const m = /^\/(signup|verify)(\.html)?\/?$/.exec(location.pathname);
+    if (m && m[1] === "verify") return "verify";
+    // Ente's sign-up form, wherever it is drawn: only it asks to confirm the
+    // password. /signup also counts before the form is drawn (the fragment).
+    if (document.querySelector('input[name="confirmPassword"]')) return "signup";
     return m ? m[1] : null;
   };
 
