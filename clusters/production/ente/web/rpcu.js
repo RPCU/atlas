@@ -90,8 +90,15 @@
     before.parentElement.insertBefore(a, before);
   };
 
-  const fieldBlock = (input) =>
-    input.closest(".MuiFormControl-root, .MuiTextField-root") || input.parentElement;
+  // A field's whole block (label, box, help text): the largest ancestor that
+  // holds no other input. No class names: Ente's own components change them.
+  const fieldBlock = (input) => {
+    let el = input;
+    while (el.parentElement && el.parentElement.querySelectorAll("input").length === 1) {
+      el = el.parentElement;
+    }
+    return el;
+  };
 
   const onSignup = () => {
     const fresh = takeFragment(EMAIL_KEY);
@@ -108,9 +115,21 @@
     if (!input) return;
     if (input.value !== email) type(input, email);
     if (!input.readOnly) {
+      // Filled by Zitadel: grayed and out of reach, like a disabled field
+      // (not `disabled`, which Ente's form toggles itself while submitting).
       input.readOnly = true;
+      input.tabIndex = -1;
       input.setAttribute("aria-readonly", "true");
-      input.title = "Confirmed with your RPCU account";
+      input.title = "From your RPCU account";
+      const box = input.parentElement || input;
+      Object.assign(box.style, { opacity: "0.55", pointerEvents: "none", filter: "grayscale(1)" });
+      Object.assign(input.style, { cursor: "default" });
+    }
+    // "How did you hear about Ente?": not a question for RPCU.
+    const referral = document.querySelector('input[name="referral"]');
+    if (referral) {
+      const block = fieldBlock(referral);
+      if (block.style.display !== "none") block.style.display = "none";
     }
   };
 

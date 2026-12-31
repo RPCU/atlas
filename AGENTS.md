@@ -515,8 +515,10 @@ with `kustomize.toolkit.fluxcd.io/prune: disabled`):
     **Sign-up reads as if Ente were built for RPCU**: `web/rpcu.js` (nginx `sub_filter`)
     sends the sign-up form (on `/signup` and on `/`, which swaps it in place: found by its
     `confirmPassword` field) through `photos-code.rpcu.io/login?next=signup` (Zitadel) first; it comes
-    back with the verified email in the fragment, filled in and locked, so people only choose
-    the master password. On `/verify` a second, silent trip (`?next=verify`) brings the code
+    back with the verified email in the fragment, filled in, grayed and locked; the referral
+    question is hidden. The screens read as "log in with RPCU, then set your master
+    password" ("Log in with RPCU" on the home page, "Set your master password" page),
+    never as a separate sign-up. On `/verify` a second, silent trip (`?next=verify`) brings the code
     back and types it in; Ente submits itself. At most one automatic trip a minute, then a
     "Sign in with RPCU" button. `web/strings.sed` rewrites the English translation file
     (keys matched, init container): "Confirming with RPCU", "master password". Other

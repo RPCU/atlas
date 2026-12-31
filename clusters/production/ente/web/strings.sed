@@ -18,10 +18,17 @@ s#"auth_check_inbox":"[^"]*"#"auth_check_inbox":"Confirming with RPCU"#
 s#"auth_verification_code_sent_to":"[^"]*"#"auth_verification_code_sent_to":"Checking <a>{{email}}</a> with your RPCU account. This takes a second."#
 s#"check_inbox_hint":"[^"]*"#"check_inbox_hint":"Your RPCU account proves this email is yours."#
 s#"verification_code":"[^"]*"#"verification_code":"RPCU code"#
-s#"auth_signup_subtitle":"[^"]*"#"auth_signup_subtitle":"Your RPCU account confirmed your email. Now choose the master password that encrypts your photos."#
-s#"auth_email_label":"[^"]*"#"auth_email_label":"Email of your RPCU account"#
+s#"auth_signup_subtitle":"[^"]*"#"auth_signup_subtitle":"You are logged in with your RPCU account. Set the master password that encrypts your photos: you will log in to Ente with your email and this password."#
+s#"auth_email_label":"[^"]*"#"auth_email_label":"Email of your RPCU account (from Zitadel)"#
 s#"auth_password_placeholder":"[^"]*"#"auth_password_placeholder":"Your master password"#
 s#"auth_confirm_password_placeholder":"[^"]*"#"auth_confirm_password_placeholder":"Repeat your master password"#
 s#"auth_strong_password_placeholder":"[^"]*"#"auth_strong_password_placeholder":"Choose a strong master password"#
 s#"auth_password_recovery_warning":"[^"]*"#"auth_password_recovery_warning":"Nobody stores your master password, not even RPCU. If you forget it, only your recovery key brings your account back."#
 s#"auth_login_subtitle":"[^"]*"#"auth_login_subtitle":"Your email and your master password."#
+s#"auth_new_account_prompt":"[^"]*"#"auth_new_account_prompt":"First time on RPCU Photos?"#
+s#"sign_up":"[^"]*"#"sign_up":"Log in with RPCU"#
+s#"auth_create_account":"[^"]*"#"auth_create_account":"Set your master password"#
+s#"create_account":"[^"]*"#"create_account":"Set master password"#
+s#"auth_existing_account_prompt":"[^"]*"#"auth_existing_account_prompt":"Already set your master password?"#
+s#"signup_to_join_album":"[^"]*"#"signup_to_join_album":"Log in with RPCU to join the album"#
+s#"login":"[^"]*"#"login":"Log in"#
