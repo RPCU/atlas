@@ -1,94 +1,59 @@
-// RPCU banners in Ente's web app, injected by nginx (web/nginx.conf). Plain
-// DOM, no dependency on Ente's internals: they only look at the address, so
-// they survive upgrades.
-// - sign-up and login: Ente needs its own master password, besides Zitadel;
-// - "enter your code": Ente sends no email here, the code is on
-//   photos-code.rpcu.io (Zitadel sign-in).
+// RPCU: on Ente's "enter your code" screen, a "Sign in with RPCU" button that
+// opens photos-code.rpcu.io (Zitadel sign-in, shows the code). Injected by
+// nginx (web/nginx.conf). It copies the look of Ente's own submit button so it
+// reads as part of the form, in every language. Only looks at the address and
+// at the page's first text field: if upstream changes the screen, the button
+// simply does not appear. Wording of the screens: web/strings.sed.
 (() => {
-  const ID = "rpcu-banner";
-  const CODE_URL = "https://photos-code.rpcu.io";
+  const ID = "rpcu-code-button";
+  const URL = "https://photos-code.rpcu.io";
+  const onCodeScreen = () => /^\/verify(\.html)?\/?$/.test(location.pathname);
 
-  const PAGES = {
-    signup: {
-      lines: [
-        "Two things are needed on RPCU:",
-        "1. Use the email of your RPCU account: you will confirm it by signing in with RPCU (Zitadel).",
-        "2. Choose an Ente master password. It encrypts your photos: nobody can reset it, not even RPCU. Keep the recovery key Ente gives you.",
-      ],
-    },
-    login: {
-      lines: [
-        "Log in with your Ente master password, not your RPCU (GitHub) login.",
-        "Forgot it? Only the recovery key Ente gave you can help.",
-      ],
-    },
-    verify: {
-      lines: [
-        "No email is sent on RPCU. Get your code by signing in with your RPCU account:",
-      ],
-      link: "Open photos-code.rpcu.io →",
-    },
-  };
-
-  const page = () => {
-    const m = /^\/(signup|login|verify)(\.html)?\/?$/.exec(location.pathname);
-    return m ? m[1] : null;
-  };
-
-  const build = (name) => {
-    const cfg = PAGES[name];
-    const box = document.createElement("div");
-    box.id = ID;
-    box.dataset.page = name;
-    Object.assign(box.style, {
-      position: "fixed",
-      top: "16px",
-      left: "50%",
-      transform: "translateX(-50%)",
-      zIndex: "2147483647",
-      width: "max-content",
-      maxWidth: "min(92vw, 560px)",
-      padding: "12px 16px",
-      borderRadius: "12px",
-      background: "#1f6feb",
-      color: "#fff",
-      font: "500 15px/1.45 system-ui, sans-serif",
-      boxShadow: "0 4px 16px rgba(0,0,0,.3)",
-      textAlign: "left",
+  const build = (submit) => {
+    const look = submit ? getComputedStyle(submit) : null;
+    const accent = look ? look.backgroundColor : "#1db954";
+    const a = document.createElement("a");
+    a.id = ID;
+    a.href = URL;
+    a.target = "_blank";
+    a.rel = "noopener";
+    a.textContent = "Sign in with RPCU to get your code";
+    Object.assign(a.style, {
+      display: "block",
+      boxSizing: "border-box",
+      width: "100%",
+      margin: "0 0 16px",
+      padding: look ? look.padding : "12px 16px",
+      borderRadius: look ? look.borderRadius : "8px",
+      border: `1px solid ${accent}`,
+      color: accent,
+      background: "transparent",
+      font: look ? look.font : "600 16px system-ui, sans-serif",
+      textAlign: "center",
+      textDecoration: "none",
+      cursor: "pointer",
     });
-    for (const line of cfg.lines) {
-      const p = document.createElement("div");
-      p.textContent = line;
-      p.style.marginTop = box.childElementCount ? "6px" : "0";
-      box.append(p);
-    }
-    if (cfg.link) {
-      const a = document.createElement("a");
-      a.href = CODE_URL;
-      a.target = "_blank";
-      a.rel = "noopener";
-      a.textContent = cfg.link;
-      Object.assign(a.style, {
-        display: "inline-block",
-        marginTop: "8px",
-        padding: "6px 14px",
-        borderRadius: "8px",
-        background: "#fff",
-        color: "#1f6feb",
-        fontWeight: "700",
-        textDecoration: "none",
-      });
-      box.append(a);
-    }
-    return box;
+    return a;
   };
 
   const update = () => {
-    const name = page();
-    const box = document.getElementById(ID);
-    if (box && box.dataset.page === name) return;
-    if (box) box.remove();
-    if (name && document.body) document.body.appendChild(build(name));
+    const existing = document.getElementById(ID);
+    if (!onCodeScreen()) {
+      if (existing) existing.remove();
+      return;
+    }
+    if (existing) return;
+    const input = document.querySelector("main input, form input, input");
+    if (!input) return;
+    // Put it above the code field's block, inside the same form.
+    const block =
+      input.closest(".MuiFormControl-root, .MuiTextField-root") ||
+      input.parentElement;
+    if (!block || !block.parentElement) return;
+    const submit =
+      (input.form && input.form.querySelector('button[type="submit"]')) ||
+      document.querySelector('button[type="submit"]');
+    block.parentElement.insertBefore(build(submit), block);
   };
 
   // Next.js changes pages without reloading: watch the DOM.
