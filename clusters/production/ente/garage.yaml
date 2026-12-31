@@ -28,6 +28,34 @@ data:
     # In-cluster only: no route, and the NetworkPolicy keeps other namespaces out.
     api_bind_addr = "0.0.0.0:3903"
 ---
+# The photos: one copy only (Ceph pool rpcu-fs-single, owner decision
+# 2026-12-31: photos count as media). Not backed up by the cluster: the owner
+# sets up a backup elsewhere. Losing one Ceph OSD loses nearly every photo.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ente-garage-photos
+spec:
+  storageClassName: ceph-cephfs-single
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Ti
+---
+# Garage's metadata (LMDB, which does not belong on NFS): small, on Cinder.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ente-garage-meta
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi
+---
+# Before the split (data + metadata): delete once the move is confirmed.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
