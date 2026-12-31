@@ -42,6 +42,7 @@
     signupPath: /^\/signup(\.html)?\/?$/,
     verifyPath: /^\/verify(\.html)?\/?$/,
     wordmark: 'svg[viewBox="0 0 844 264"]', // EnteLogo (ente-wordmark.ts)
+    authPicture: 'img[src$="/images/auth-ducky.svg"]', // only on the login screens
     authArt: 'img[src$="/images/auth-ducky.svg"], canvas', // the duck, still and animated
     title: /\bEnte Photos\b|^Ente\b/,
     planPath: /^\/plan(\.html)?\/?$/, // shown once after sign-up
@@ -273,11 +274,13 @@
       mark.innerHTML = "<span>RPCU <b>Photos</b></span>";
       mark.style.fontSize = `${Math.max(14, (Number(svg.getAttribute("height")) || 18) * 0.9)}px`;
       svg.after(mark);
-      // The login screens' side panel: the first coloured box around the logo.
+      // The login screens' side panel: the first coloured box around the logo
+      // that also holds Ente's login picture (the duck). The logo is also in
+      // the gallery's top bar and sidebar: those are never touched.
       for (let el = svg.parentElement; el && el !== document.body; el = el.parentElement) {
         const bg = getComputedStyle(el).backgroundColor;
         if (bg && bg !== "transparent" && !bg.endsWith(", 0)")) {
-          if (el.getBoundingClientRect().width < innerWidth * 0.7) {
+          if (el.querySelector(ENTE.authPicture)) {
             el.classList.add("rpcu-auth-panel");
             for (const art of el.querySelectorAll(ENTE.authArt)) art.classList.add("rpcu-hidden");
             hideChecklist(el, svg);
