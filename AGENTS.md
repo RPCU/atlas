@@ -512,12 +512,16 @@ with `kustomize.toolkit.fluxcd.io/prune: disabled`):
   - `web.yaml` + `web/` - photos, albums and accounts from `ghcr.io/ente/web:<commit>`:
     an init container copies them with the API address filled in; unprivileged nginx,
     read-only root, our `web/nginx.conf` (security headers, no CSP on purpose).
-    Made to read as if Ente were built this way: `web/strings.sed` rewrites the English
-    translation file (keys matched; init container) so sign-up says the email is confirmed
-    with the RPCU account and the password is a **master password**; `web/code-link.js`
-    (nginx `sub_filter`) adds a "Sign in with RPCU to get your code" button above the code
-    field on `/verify`, styled from Ente's own submit button. Other languages keep Ente's
-    text but get the button. Look at the screens after an upgrade. Phone apps can't be changed.
+    **Sign-up reads as if Ente were built for RPCU**: `web/rpcu.js` (nginx `sub_filter`)
+    sends `/signup` through `photos-code.rpcu.io/login?next=signup` (Zitadel) first; it comes
+    back with the verified email in the fragment, filled in and locked, so people only choose
+    the master password. On `/verify` a second, silent trip (`?next=verify`) brings the code
+    back and types it in; Ente submits itself. At most one automatic trip a minute, then a
+    "Sign in with RPCU" button. `web/strings.sed` rewrites the English translation file
+    (keys matched, init container): "Confirming with RPCU", "master password". Other
+    languages keep Ente's text but get the same flow. Look at the screens after an upgrade
+    (form field `name="email"`, the code field is the form's first input). Phone apps can't
+    be changed: there, people open `photos-code.rpcu.io` themselves.
   - `garage.yaml` - **Garage** v2.6 (own S3 store, user's choice over the shared Ceph
     S3: it must be public, phones upload to it directly). `--single-node --default-bucket`
     creates and checks the layout, bucket `ente-photos` and key from `ente-garage` at every
@@ -909,7 +913,7 @@ KV-v2 mount `secrets-production`). Paths in use:
 | vaultwarden       | 1.38.0-alpine                             | `clusters/production/vaultwarden/deploy.yaml`                                                             |
 | glance            | v0.8.8                                    | `clusters/production/glance/deploy.yaml`                                                                  |
 | ente server / web | commit `0ff1d2c4` / `57ff8552`            | `clusters/production/ente/{museum,web}.yaml`                                                              |
-| ente-code         | `697d234a` (RPCU/ente-code)               | `clusters/production/ente/code.yaml`                                                                      |
+| ente-code         | `567f9ee2` (RPCU/ente-code)               | `clusters/production/ente/code.yaml`                                                                      |
 | garage (ente)     | v2.6.0                                    | `clusters/production/ente/garage.yaml`                                                                    |
 
 Crossplane / provider-zitadel / kgateway / cert-manager versions are pinned in
