@@ -513,7 +513,8 @@ with `kustomize.toolkit.fluxcd.io/prune: disabled`):
     an init container copies them with the API address filled in; unprivileged nginx,
     read-only root, our `web/nginx.conf` (security headers, no CSP on purpose).
     **Sign-up reads as if Ente were built for RPCU**: `web/rpcu.js` (nginx `sub_filter`)
-    sends `/signup` through `photos-code.rpcu.io/login?next=signup` (Zitadel) first; it comes
+    sends the sign-up form (on `/signup` and on `/`, which swaps it in place: found by its
+    `confirmPassword` field) through `photos-code.rpcu.io/login?next=signup` (Zitadel) first; it comes
     back with the verified email in the fragment, filled in and locked, so people only choose
     the master password. On `/verify` a second, silent trip (`?next=verify`) brings the code
     back and types it in; Ente submits itself. At most one automatic trip a minute, then a
