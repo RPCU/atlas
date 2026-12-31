@@ -69,6 +69,7 @@ for (const scheme of ["light", "dark"]) {
     accent: getComputedStyle(document.documentElement).getPropertyValue("--mui-palette-accent-main").trim(),
     css: [...document.styleSheets].some((s) => (s.href || "").endsWith("/rpcu/style.css")),
     markWidth: document.querySelector(".rpcu-wordmark")?.getBoundingClientRect().width || 0,
+    appsLink: (document.querySelector(".rpcu-apps-link")?.getBoundingClientRect().width || 0) > 0,
     sellingPoints: /10 GB free|No ads, no spying|Independently audited/.test(document.body.innerText),
     green: [...document.querySelectorAll("a, button")].some((e) => /rgb\(8, 194, 37\)|rgb\(29, 185, 84\)/.test(getComputedStyle(e).color + getComputedStyle(e).backgroundColor)),
   }));
@@ -78,6 +79,7 @@ for (const scheme of ["light", "dark"]) {
   check(brand.markWidth > 60, `${scheme}: "RPCU Photos" name shown next to the logo`);
   check(!brand.sellingPoints, `${scheme}: Ente's selling points ("10 GB free forever"…) hidden`);
   check(brand.panel, `${scheme}: side panel in RPCU colours`);
+  check(brand.appsLink, `${scheme}: link to the apps' setup guide on the panel`);
   check(["#2a4984", "#43b2e5"].includes(brand.accent), `${scheme}: RPCU accent colour (${brand.accent})`);
   check(!brand.green, `${scheme}: no Ente green left on links and buttons`);
   if (shots) await page.screenshot({ path: `${shots}/signup-${scheme}.png` });

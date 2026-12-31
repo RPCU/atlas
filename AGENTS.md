@@ -526,7 +526,8 @@ with `kustomize.toolkit.fluxcd.io/prune: disabled`):
       page started in the last 2 minutes (`?s=` → `#rpcu-s=`, checked by the code page too),
       so a crafted link or a site racing a popup can't plant anything; codes are typed only
       for the email being confirmed. Never relax that. Also the branding: RPCU logo instead of Ente's wordmark, login panel (RPCU
-      colours and raccoon, Ente's selling points hidden), tab title.
+      colours and raccoon, Ente's selling points hidden and replaced by a link to the apps'
+      setup guide, docs.rpcu.io `services/ente-photos`), tab title.
       No plan page after sign-up (everyone has 200 GB): `/plan` goes to the gallery and
       Ente's `justSignedUp` flag is dropped.
     - `style.css`: RPCU palette (homepage's) with an Immich-like feel. Only Ente's theme
@@ -937,7 +938,7 @@ KV-v2 mount `secrets-production`). Paths in use:
 | vaultwarden       | 1.38.0-alpine                             | `clusters/production/vaultwarden/deploy.yaml`                                                             |
 | glance            | v0.8.8                                    | `clusters/production/glance/deploy.yaml`                                                                  |
 | ente server / web | commit `0ff1d2c4` / `57ff8552`            | `clusters/production/ente/{museum,web}.yaml`                                                              |
-| ente-code         | `063c0539` (RPCU/ente-code)               | `clusters/production/ente/code.yaml`                                                                      |
+| ente-code         | `e6665048` (RPCU/ente-code)               | `clusters/production/ente/code.yaml`                                                                      |
 | garage (ente)     | v2.6.0                                    | `clusters/production/ente/garage.yaml`                                                                    |
 
 Crossplane / provider-zitadel / kgateway / cert-manager versions are pinned in
