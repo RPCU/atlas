@@ -1,10 +1,11 @@
 # Ente-to-Immich bridge (github.com/RPCU/ente-immich): a read-only,
 # Immich-compatible API over each person's Ente library, so Dawarich (and other
-# read-only Immich clients) can show their photos on the map.
+# read-only Immich clients, such as TREK) can show their photos.
 # - Port 8080, photos-link.rpcu.io: setup page behind Zitadel. A person links
 #   THEIR Ente account (the verified email of their RPCU account) by entering
 #   their master password once, and gets an API key.
-# - Port 8081: the Immich API, cluster-only (networkpolicy.yaml: Dawarich only).
+# - Port 8081: the read-only Immich API, for Dawarich (in-cluster URL) and for
+#   apps outside RPCU such as TREK (photos-link.rpcu.io/api), per-person key.
 # Opting in gives this pod that person's Ente keys: their photos' dates,
 # places and thumbnails become readable here (sealed at rest with
 # ente-immich-seal). Its database holds only re-creatable links: not backed up.
