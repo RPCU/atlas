@@ -9,7 +9,9 @@
 #   outside RPCU such as TREK (photos-api.rpcu.io/immich), per-person key.
 # Opting in gives this pod that person's Ente keys: their photos' dates,
 # places and thumbnails become readable here (sealed at rest with
-# ente-immich-seal). Its database holds only re-creatable links: not backed up.
+# ente-immich-seal, inside a lock only the person's API key opens). Its
+# database holds only re-creatable links: never back it up or restore it (a
+# restored row would reopen with a revoked key).
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -37,7 +39,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: ente-immich
-          image: zot.rpcu.io/public/ente-immich:a5075389
+          image: zot.rpcu.io/public/ente-immich:283c90e3
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

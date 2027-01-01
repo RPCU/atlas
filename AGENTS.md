@@ -587,8 +587,11 @@ with `kustomize.toolkit.fluxcd.io/prune: disabled`):
     policy `ente-immich-egress` (museum, Postgres, DNS, and by name only Zitadel and
     `photos-s3.rpcu.io`). Postgres over `verify-full` with `ente-postgres-ca`. **Connecting gives this pod that
     person's Ente keys** (sealed with `ente-immich-seal`, Vault has a copy): opt-in,
-    revocable on the page. Own role and database `ente_immich`; not backed up (people
-    reconnect). One replica (rate limits and the pending two-factor step are in memory).
+    revocable on the page. Each person's Ente keys are locked with their own API key (plus `ente-immich-seal`):
+    at rest nobody can open them; unlocked in memory only while apps use them (1 h idle).
+    Own role and database `ente_immich`; **never back it up or restore it** (a restored row
+    reopens with its old, revoked API key; after any restore run `DELETE FROM links;`):
+    people reconnect. One replica (rate limits and the pending two-factor step are in memory).
     Endpoints, security model and "adding an endpoint": the repo's README and AGENTS.md.
   - Backups: `postgres-ente` (03:10 UTC: accounts and encrypted keys, plus the keys in
     Vault). **The photos are not backed up by the cluster** (owner decision 2026-12-31,
@@ -963,7 +966,7 @@ KV-v2 mount `secrets-production`). Paths in use:
 | glance            | v0.8.8                                    | `clusters/production/glance/deploy.yaml`                                                                  |
 | ente server / web | commit `0ff1d2c4` / `57ff8552`            | `clusters/production/ente/{museum,web}.yaml`                                                              |
 | ente-code         | `40219ac5` (RPCU/ente-code)               | `clusters/production/ente/code.yaml`                                                                      |
-| ente-immich       | `a5075389` (RPCU/ente-immich)             | `clusters/production/ente/immich.yaml`                                                                    |
+| ente-immich       | `283c90e3` (RPCU/ente-immich)             | `clusters/production/ente/immich.yaml`                                                                    |
 | garage (ente)     | v2.6.0                                    | `clusters/production/ente/garage.yaml`                                                                    |
 
 Crossplane / provider-zitadel / kgateway / cert-manager versions are pinned in
