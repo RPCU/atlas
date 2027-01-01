@@ -698,7 +698,7 @@ with `kustomize.toolkit.fluxcd.io/prune: disabled`):
 
 - `glance/` - **Glance** (upstream `github.com/glanceapp/glance`), one-page directory of
   the public apps with an up/down status per app (`monitor` widget), plus a `clock`
-  (Paris, Tokyo, Hanoi, New York). **Public** at
+  (Paris, Tokyo, Hanoi, New York) on the Internal page. **Public** at
   `home.rpcu.io`, no auth (it only lists public URLs). Stateless: image
   `glanceapp/glance:v0.8.8`, non-root, read-only root fs, 5m/24Mi request, 96Mi limit.
   - `glance.yml` - the whole config, turned into ConfigMap `glance-config` by
@@ -712,9 +712,24 @@ with `kustomize.toolkit.fluxcd.io/prune: disabled`):
     The internal CA comes from the trust-manager `rpcu-ca-trust` ConfigMap mounted at
     `/etc/rpcu-ca` (`SSL_CERT_DIR=/etc/ssl/certs:/etc/rpcu-ca`). Values ≥ 85% turn red.
     These metrics are on the public page.
-  - **Pages**: `RPCU` (`/`: logo + VPN pill, clock, public Apps) and **`Internal`**
-    (`/internal`: VPN pill, the internal sections below, a `Code` bookmark to the RPCU
-    GitHub repositories page, Hypervisors).
+  - **Pages** (one full-width column each, so phones show everything in order):
+    `RPCU` (`/`): announcements, **hero** (logo, "RPCU", one factual line about what is
+    here, buttons "Get started" → the steps box and "Open Jellyfin", and `#rpcu-health`,
+    a live "All N services are online" / "N services are having trouble: …" summary
+    filled by the status script from the public cards), "New here?" steps, then the
+    public apps as **card groups**: `Watch & read`, `Everyday life`, then `Account & help`
+    and `For developers` side by side (`split-column`), then Downloading now / Leaving
+    soon side by side, then the Ko-fi band. **No slogan** (owner's wish, 2027-01-01).
+    **`Internal`** (`/internal`, "Administration"): title + VPN pill, Hypervisors and
+    the clock side by side, the internal card groups, a `Code` bookmark to the RPCU
+    GitHub repositories page.
+  - **Look**: system sans-serif font (nothing fetched), app cards = the `monitor` widget
+    restyled by `.rpcu-apps` in `document.head` (grid of cards, whole card clickable,
+    status as a dot; latency hidden; a red "Down"/"Not answering" line only when down).
+    New public groups: `css-class: rpcu-apps rpcu-public` (`rpcu-public` = counted in the
+    hero); new internal groups: `rpcu-apps rpcu-internal`. Each card's `data-state`
+    (`ok`/`down`) is set by the status script. Relies on Glance's `.monitor-site` and
+    `.dynamic-columns` markup: look at the page after a Glance upgrade.
   - **Internal services** (page `Internal`): three `monitor` widgets (`Apps`: Tally `tally.production.rpcu.lan` (shared bills, repo `RPCU/tally`, deployed by hestia);
     `Infrastructure`: Horizon `os.rpcu.vpn`, Ceph `ceph.rpcu.vpn`, VolSync UI `volsync.production.rpcu.lan`, Announcements `announce.production.rpcu.lan`, Garage `garage.production.rpcu.lan`, Grafana/Vault/Chihiro on `*.mgmt.rpcu.lan`,
     OpenChoreo console + ThunderID on `*.platform.rpcu.lan`; `Media admin`: the
@@ -734,13 +749,12 @@ with `kustomize.toolkit.fluxcd.io/prune: disabled`):
     `Name | short description` (about 30 characters, plain words) and a script in
     `document.head` splits them; it also words the status (`Online`, `Down`, `Not answering`).
     Give every new app one. It relies on the `.monitor-site` markup: look after an upgrade.
-  - **"New here?" box** (RPCU tab, top, under the announcements): `html` widget (`.welcome`), three
-    steps for newcomers. Open on the first visit; a script in `document.head` keeps the
+  - **"New here?" box** (RPCU tab, under the hero, `id="start"`): `html` widget (`.welcome`), three
+    numbered steps for newcomers. Open on the first visit; a script in `document.head` keeps the
     visitor's choice in localStorage (`rpcu-welcome`). Keep it true when sign-in changes.
-  - **Ko-fi card** (RPCU tab, under the clock): `html` widget, one link to
+  - **Ko-fi band** (RPCU tab, bottom): `html` widget, one link to
     `ko-fi.com/banhcanh2006`, styled by `.kofi*` in `document.head`; no Ko-fi script or
-    remote image. The footer repeats the link, since phones hide the small column behind
-    a tab. Keep the copy about servers and running costs, not about media content.
+    remote image. The footer repeats the link. Keep the copy about servers and running costs, not about media content.
   - **Announcements** (RPCU tab, top, `head-widgets`): `custom-api` on
     `https://announce.production.rpcu.lan/feed` (repo `RPCU/announce`, deployed by hestia),
     refreshed every 30s. Admins write the messages there (`rpcu-admin`, NetBird); visitors
