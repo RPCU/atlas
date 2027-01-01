@@ -577,7 +577,7 @@ pages:
                 <span class="kofi-btn">Buy us a bowl</span>
               </a>
 
-  # Administration: internal services, only reachable over NetBird. Add new
+  # Internal: admin services, only reachable over NetBird. Add new
   # internal UIs here, with css-class "rpcu-apps rpcu-internal" (cards, VPN
   # badge + dimming when unreachable).
   - name: Internal
@@ -589,7 +589,7 @@ pages:
         source: |
           <div class="page-intro">
             <div>
-              <h1>Administration</h1>
+              <h1>Internal</h1>
               <p>Internal services: they only open from the RPCU network (NetBird).</p>
             </div>
             <div id="vpn-status" class="vpn-pill"><span class="vpn-dot"></span><span class="vpn-label">Checking VPN…</span></div>

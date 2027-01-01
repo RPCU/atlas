@@ -720,7 +720,7 @@ with `kustomize.toolkit.fluxcd.io/prune: disabled`):
     public apps as **card groups**: `Watch & read`, `Everyday life`, then `Account & help`
     and `For developers` side by side (`split-column`), then Downloading now / Leaving
     soon side by side, then the Ko-fi band. **No slogan** (owner's wish, 2027-01-01).
-    **`Internal`** (`/internal`, "Administration"): title + VPN pill, Hypervisors and
+    **`Internal`** (`/internal`, heading "Internal", mostly administration): title + VPN pill, Hypervisors and
     the clock side by side, the internal card groups, a `Code` bookmark to the RPCU
     GitHub repositories page.
   - **Look**: system sans-serif font (nothing fetched), app cards = the `monitor` widget
