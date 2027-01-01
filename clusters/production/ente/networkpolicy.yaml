@@ -7,7 +7,12 @@ kind: NetworkPolicy
 metadata:
   name: ente-ingress
 spec:
-  podSelector: {}
+  # Every Ente pod but the bridge, which has its own, narrower rules below.
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: NotIn
+        values: ["ente-immich"]
   policyTypes:
     - Ingress
   ingress:
@@ -29,12 +34,13 @@ spec:
         - port: 8080
         - port: 3900
 ---
-# The Ente-to-Immich bridge's API (8081): Dawarich directly, and the public
-# gateway for apps outside RPCU (photos-link.rpcu.io/api). Nothing else.
+# The Ente-to-Immich bridge holds the keys of everyone who connected, so it
+# gets only what it needs. In: the gateway (setup page 8080, API 8081) and
+# Dawarich (API 8081). Kubelet probes are allowed by Cilium.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: ente-immich-api
+  name: ente-immich-ingress
 spec:
   podSelector:
     matchLabels:
@@ -45,9 +51,68 @@ spec:
     - from:
         - namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: dawarich
-        - namespaceSelector:
-            matchLabels:
               kubernetes.io/metadata.name: kgateway-system
       ports:
+        - port: 8080
         - port: 8081
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: dawarich
+      ports:
+        - port: 8081
+---
+# Out: museum, Ente's Postgres, DNS, and by name only Zitadel (login) and
+# Ente's photo storage (presigned downloads). A compromised bridge can send
+# nothing anywhere else.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: ente-immich-egress
+spec:
+  endpointSelector:
+    matchLabels:
+      app: ente-immich
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+          rules:
+            dns:
+              - matchPattern: "*"
+    - toEndpoints:
+        - matchLabels:
+            app: ente-museum
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            cnpg.io/cluster: ente-postgres
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
+    # photos-s3.rpcu.io is RPCU's public gateway: if the route to its address
+    # stays inside the cluster, it reaches these pods (public routes only).
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kgateway-system
+            gateway.networking.k8s.io/gateway-name: https-external
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    - toFQDNs:
+        - matchName: rpcu-gabeck.eu1.zitadel.cloud
+        - matchName: photos-s3.rpcu.io
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

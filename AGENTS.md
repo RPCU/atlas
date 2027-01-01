@@ -133,6 +133,7 @@ the `atlas` Flux Kustomization reconciles):
 - `oidc-komga.yaml` - `Oidc` app for Komga's **native** OIDC login (Spring registration `zitadel`, redirect `https://komga.rpcu.io/login/oauth2/code/zitadel`), project `370001231784969038` ("public"), no role assertion (Komga has no group→role mapping). Connection secret `komga-oidc` → ns media
 - `oidc-airtrail.yaml` - `Oidc` app for AirTrail's **native** OIDC login (discovery; redirect `https://airtrail.rpcu.io/login`), project `370001231784969038` ("public"), no role assertion. Connection secret `airtrail-oidc` → **ns airtrail**
 - `oidc-ente-code.yaml` - `Oidc` app for the **Ente code page** (`photos-code.rpcu.io`, redirect `/callback`, code flow + PKCE, no refresh tokens), project `370001231784969038` ("public"). Connection secret `ente-code-oidc` → **ns ente**
+- `oidc-ente-immich.yaml` - `Oidc` app for the **Ente-to-Immich bridge's setup page** (`photos-link.rpcu.io`, redirect `/callback`), project "public". Connection secret `ente-immich-oidc` → **ns ente**
 
 > **Shared Zitadel ownership.** The Zitadel org `rpcu` (`369994019545117645`)
 > and its projects are OWNED by the argus openstack cluster overlay. Atlas
@@ -570,6 +571,20 @@ with `kustomize.toolkit.fluxcd.io/prune: disabled`):
     are unchanged (RPCU/ente-code README); then ask the app for a code and read it on
     `photos-code.rpcu.io`. For the web image: roll out, then `kubectl logs` the init
     container `apps` ("RPCU layer: all checks passed") and run `web/smoke-test.mjs`.
+  - `immich.yaml` - **Ente-to-Immich bridge** (repo `RPCU/ente-immich`): a read-only,
+    Immich-compatible API over each person's Ente library, for Dawarich and other
+    Immich clients (TREK…). `photos-link.rpcu.io`: setup page behind Zitadel (8080),
+    where a person connects THEIR Ente account (verified email) with their master
+    password and gets an API key. The API (key on every call) is on its **own host**
+    `photos-immich.rpcu.io` (never the setup page's origin) and in-cluster at
+    `http://ente-immich.ente.svc:8081` for Dawarich. Network: `ente-ingress` leaves the
+    bridge out; `ente-immich-ingress` (gateway 8080+8081, Dawarich 8081) and the Cilium
+    policy `ente-immich-egress` (museum, Postgres, DNS, and by name only Zitadel and
+    `photos-s3.rpcu.io`). Postgres over `verify-full` with `ente-postgres-ca`. **Connecting gives this pod that
+    person's Ente keys** (sealed with `ente-immich-seal`, Vault has a copy): opt-in,
+    revocable on the page. Own role and database `ente_immich`; not backed up (people
+    reconnect). One replica (rate limits and the pending two-factor step are in memory).
+    Endpoints, security model and "adding an endpoint": the repo's README and AGENTS.md.
   - Backups: `postgres-ente` (03:10 UTC: accounts and encrypted keys, plus the keys in
     Vault). **The photos are not backed up by the cluster** (owner decision 2026-12-31,
     sunraku too small; the owner sets up a backup elsewhere). Old repo deleted.
@@ -943,6 +958,7 @@ KV-v2 mount `secrets-production`). Paths in use:
 | glance            | v0.8.8                                    | `clusters/production/glance/deploy.yaml`                                                                  |
 | ente server / web | commit `0ff1d2c4` / `57ff8552`            | `clusters/production/ente/{museum,web}.yaml`                                                              |
 | ente-code         | `e6665048` (RPCU/ente-code)               | `clusters/production/ente/code.yaml`                                                                      |
+| ente-immich       | `IMAGE_TAG` (RPCU/ente-immich)            | `clusters/production/ente/immich.yaml`                                                                    |
 | garage (ente)     | v2.6.0                                    | `clusters/production/ente/garage.yaml`                                                                    |
 
 Crossplane / provider-zitadel / kgateway / cert-manager versions are pinned in
