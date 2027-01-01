@@ -112,8 +112,9 @@ spec:
         - name: ente-code
           port: 8080
 ---
-# The Ente-to-Immich bridge's setup page only (port 8080). Its Immich API
-# (8081) is never routed: networkpolicy.yaml lets only Dawarich reach it.
+# The Ente-to-Immich bridge: /api goes to its read-only Immich API (8081,
+# per-person API key on every call, for apps outside RPCU such as TREK), the
+# rest to its setup page behind Zitadel (8080). Each port serves only its part.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -126,6 +127,17 @@ spec:
   hostnames:
     - "photos-link.rpcu.io"
   rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api
+      backendRefs:
+        - name: ente-immich
+          port: 8081
+      timeouts:
+        # Originals and videos stream for a while.
+        request: "3600s"
+        backendRequest: "3600s"
     - backendRefs:
         - name: ente-immich
           port: 8080
