@@ -52,7 +52,10 @@
   const RPCU = {
     codePage: "https://photos-code.rpcu.io/login?next=",
     appsGuide: "https://docs.rpcu.io/services/ente-photos#phone-and-desktop-apps",
-    otherApps: "https://photos-link.rpcu.io", // the Ente-to-Immich bridge (RPCU/ente-immich)
+    // RPCU Photos account (photos-code.rpcu.io): sign-in codes (ente-code) and
+    // other apps under /apps (the Ente-to-Immich bridge, RPCU/ente-immich).
+    account: "https://photos-code.rpcu.io/",
+    otherApps: "https://photos-code.rpcu.io/apps",
     api: "https://photos-api.rpcu.io",
     tripEvery: 60_000,
     tripValid: 2 * 60_000,
@@ -287,21 +290,31 @@
   const enteGreens = new Set(["rgb(8, 194, 37)", "rgb(7, 174, 33)", "rgb(6, 157, 30)", "rgb(7, 168, 32)"]);
   const seen = new WeakSet();
   // Settings: under the storage card (Ente's own data-sidebar-subscription
-  // attribute), a way to the bridge that lets Dawarich, TREK… show the photos.
-  const otherAppsLink = () => {
+  // attribute), the RPCU Photos account: what each of its two pages is for.
+  const accountLinks = () => {
     const card = document.querySelector("[data-sidebar-subscription]");
-    if (!card || document.querySelector(".rpcu-other-apps")) return;
-    const a = document.createElement("a");
-    a.className = "rpcu-other-apps";
-    a.href = RPCU.otherApps;
-    a.target = "_blank";
-    a.rel = "noopener";
-    const title = document.createElement("b");
-    title.textContent = "Use your photos in other apps";
-    const hint = document.createElement("span");
-    hint.textContent = "Dawarich, TREK and other apps that work with Immich. Read-only.";
-    a.append(title, hint);
-    (card.parentElement || card).after(a);
+    if (!card || document.querySelector(".rpcu-account")) return;
+    const box = document.createElement("div");
+    box.className = "rpcu-account";
+    const heading = document.createElement("p");
+    heading.textContent = "RPCU Photos account";
+    box.append(heading);
+    for (const [href, title, hint] of [
+      [RPCU.otherApps, "Your photos in other apps", "Show them in Dawarich (on your map), TREK (in your trips) and other apps that work with Immich."],
+      [RPCU.account, "Phone and desktop apps", "How to set up the Ente app on another device, and the sign-in codes it asks for."],
+    ]) {
+      const a = document.createElement("a");
+      a.href = href;
+      a.target = "_blank";
+      a.rel = "noopener";
+      const b = document.createElement("b");
+      b.textContent = title;
+      const span = document.createElement("span");
+      span.textContent = hint;
+      a.append(b, span);
+      box.append(a);
+    }
+    (card.parentElement || card).after(box);
   };
 
   // The settings search also offers Ente's plan picker: leave it out.
@@ -329,7 +342,7 @@
   const brand = () => {
     recolour();
     hidePlans();
-    otherAppsLink();
+    accountLinks();
     for (const svg of document.querySelectorAll(`${ENTE.wordmark}:not(.rpcu-hidden)`)) {
       svg.classList.add("rpcu-hidden");
       const mark = document.createElement("span");

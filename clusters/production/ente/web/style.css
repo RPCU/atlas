@@ -281,20 +281,27 @@
    data-sidebar-subscription is Ente's own attribute on that card. */
 [data-sidebar-subscription] button { display: none !important; }
 
-/* Settings: "Use your photos in other apps" (script.js otherAppsLink). */
-.rpcu-other-apps {
+/* Settings: the RPCU Photos account box (script.js accountLinks). */
+.rpcu-account {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 4px 4px 12px;
+  padding: 10px 8px 8px;
+  border-radius: var(--rpcu-radius);
+  background: rgb(var(--mui-palette-accent-mainChannel) / 0.1);
+}
+.rpcu-account p { margin: 0 8px 2px; font-size: 12px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; color: var(--mui-palette-text-muted); }
+.rpcu-account a {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  margin: 4px 4px 12px;
-  padding: 12px 16px;
-  border-radius: var(--rpcu-radius);
-  background: rgb(var(--mui-palette-accent-mainChannel) / 0.12);
-  color: var(--mui-palette-text-base) !important;
+  padding: 8px;
+  border-radius: calc(var(--rpcu-radius) - 4px);
   text-decoration: none;
   font-size: 14px;
   line-height: 1.35;
 }
-.rpcu-other-apps b { color: var(--mui-palette-accent-main); font-weight: 650; }
-.rpcu-other-apps span { color: var(--mui-palette-text-muted); font-size: 13px; }
-.rpcu-other-apps:hover { background: rgb(var(--mui-palette-accent-mainChannel) / 0.2); }
+.rpcu-account a:hover { background: rgb(var(--mui-palette-accent-mainChannel) / 0.14); }
+.rpcu-account b { color: var(--mui-palette-accent-main); font-weight: 650; }
+.rpcu-account span { color: var(--mui-palette-text-muted); font-size: 13px; }
