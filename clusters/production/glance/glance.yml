@@ -326,6 +326,10 @@ pages:
                 url: https://photos.rpcu.io
                 check-url: https://photos-api.rpcu.io/ping
                 icon: di:ente-photos.png
+              - title: Ente photos in other apps | Show your Ente photos in Dawarich, TREK and other Immich apps
+                url: https://photos-link.rpcu.io
+                check-url: https://photos-link.rpcu.io/healthz
+                icon: di:immich.png
               - title: zot registry | Container images we publish
                 url: https://zot.rpcu.io
                 # lists for real: the web page also answers when zot hangs

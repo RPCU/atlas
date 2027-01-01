@@ -533,7 +533,7 @@ with `kustomize.toolkit.fluxcd.io/prune: disabled`):
       Ente's `justSignedUp` flag is dropped. Nor anywhere else: the settings storage card
       (`[data-sidebar-subscription]`) shows usage only, its plan picker click is hidden
       (style.css), the settings search drops "Manage subscription" (script.js), and the
-      free-plan and quota texts say RPCU gives the storage (strings.sed).
+      free-plan and quota texts say RPCU gives the storage (strings.sed). Under the storage card, a "Use your photos in other apps" link to the Ente-to-Immich bridge (`photos-link.rpcu.io`, script.js `otherAppsLink`).
     - `style.css`: RPCU palette (homepage's) with an Immich-like feel. Only Ente's theme
       variables (`--mui-palette-*`, and `--auth-ui-*` of the login screens, set by Ente
       through a generated class, so overridden on `:root *` with `!important`), MUI's `Mui*` classes and `rpcu-*` classes:
