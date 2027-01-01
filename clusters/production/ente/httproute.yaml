@@ -111,3 +111,21 @@ spec:
     - backendRefs:
         - name: ente-code
           port: 8080
+---
+# The Ente-to-Immich bridge's setup page only (port 8080). Its Immich API
+# (8081) is never routed: networkpolicy.yaml lets only Dawarich reach it.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: ente-immich
+spec:
+  parentRefs:
+    - name: https-external
+      namespace: kgateway-system
+      sectionName: https
+  hostnames:
+    - "photos-link.rpcu.io"
+  rules:
+    - backendRefs:
+        - name: ente-immich
+          port: 8080

@@ -25,6 +25,14 @@ spec:
         connectionLimit: 5
         passwordSecret:
           name: ente-code-db
+      # The Ente-to-Immich bridge (immich.yaml): owns database ente_immich only.
+      - name: ente_immich
+        ensure: present
+        login: true
+        inherit: false
+        connectionLimit: 5
+        passwordSecret:
+          name: ente-immich-db
   storage:
     # Metadata only (the photos are in Garage). RWO Cinder default class.
     size: 5Gi

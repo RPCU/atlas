@@ -28,3 +28,23 @@ spec:
         - port: 3002
         - port: 8080
         - port: 3900
+---
+# Dawarich reads photos through the Ente-to-Immich bridge's API (8081), and
+# reaches nothing else in Ente.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ente-immich-api
+spec:
+  podSelector:
+    matchLabels:
+      app: ente-immich
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: dawarich
+      ports:
+        - port: 8081

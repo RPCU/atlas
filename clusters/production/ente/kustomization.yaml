@@ -12,6 +12,7 @@ resources:
   - museum.yaml
   - web.yaml
   - code.yaml
+  - immich.yaml
   - maintenance.yaml
   - httproute.yaml
 configMapGenerator:
