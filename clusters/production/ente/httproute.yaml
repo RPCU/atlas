@@ -112,9 +112,9 @@ spec:
         - name: ente-code
           port: 8080
 ---
-# The Ente-to-Immich bridge: /api goes to its read-only Immich API (8081,
-# per-person API key on every call, for apps outside RPCU such as TREK), the
-# rest to its setup page behind Zitadel (8080). Each port serves only its part.
+# The Ente-to-Immich bridge's setup page (port 8080), behind Zitadel. People
+# type their Ente master password here: nothing else is ever served on this
+# origin (the API has its own host below).
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -127,17 +127,29 @@ spec:
   hostnames:
     - "photos-link.rpcu.io"
   rules:
-    - matches:
-        - path:
-            type: PathPrefix
-            value: /api
-      backendRefs:
+    - backendRefs:
+        - name: ente-immich
+          port: 8080
+---
+# The bridge's read-only Immich API (port 8081) for apps outside RPCU (TREK…):
+# a per-person key on every call. Own host, so files served here never share
+# an origin with the setup page.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: ente-immich-api
+spec:
+  parentRefs:
+    - name: https-external
+      namespace: kgateway-system
+      sectionName: https
+  hostnames:
+    - "photos-immich.rpcu.io"
+  rules:
+    - backendRefs:
         - name: ente-immich
           port: 8081
       timeouts:
         # Originals and videos stream for a while.
         request: "3600s"
         backendRequest: "3600s"
-    - backendRefs:
-        - name: ente-immich
-          port: 8080

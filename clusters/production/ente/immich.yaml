@@ -5,7 +5,7 @@
 #   THEIR Ente account (the verified email of their RPCU account) by entering
 #   their master password once, and gets an API key.
 # - Port 8081: the read-only Immich API, for Dawarich (in-cluster URL) and for
-#   apps outside RPCU such as TREK (photos-link.rpcu.io/api), per-person key.
+#   apps outside RPCU such as TREK (photos-immich.rpcu.io), per-person key.
 # Opting in gives this pod that person's Ente keys: their photos' dates,
 # places and thumbnails become readable here (sealed at rest with
 # ente-immich-seal). Its database holds only re-creatable links: not backed up.
@@ -48,6 +48,11 @@ spec:
               value: "8081"
             - name: ENTE_IMMICH_PUBLIC_URL
               value: https://photos-link.rpcu.io
+            - name: ENTE_IMMICH_API_PUBLIC_URL
+              value: https://photos-immich.rpcu.io
+            # Presigned photo downloads: only from Ente's own storage.
+            - name: ENTE_IMMICH_STORAGE_HOSTS
+              value: photos-s3.rpcu.io
             - name: ENTE_IMMICH_OIDC_ISSUER
               value: https://rpcu-gabeck.eu1.zitadel.cloud
             - name: ENTE_IMMICH_ENTE_API
@@ -74,6 +79,11 @@ spec:
                 secretKeyRef:
                   name: ente-immich-seal
                   key: password
+          volumeMounts:
+            # Verifies the Postgres server (sslmode=verify-full).
+            - name: postgres-ca
+              mountPath: /etc/ente-postgres-ca
+              readOnly: true
           ports:
             - name: http
               containerPort: 8080
@@ -84,8 +94,10 @@ spec:
               memory: 64Mi
               cpu: 10m
             limits:
-              # Decrypted file lists of every linked person are kept in memory.
-              memory: 512Mi
+              # Connecting derives the Ente key with Argon2, up to ~1 GiB, one
+              # connection at a time; plus the decrypted file lists of everyone
+              # connected, kept in memory.
+              memory: 1536Mi
           readinessProbe:
             httpGet:
               path: /healthz
@@ -96,6 +108,13 @@ spec:
               path: /healthz
               port: http
             periodSeconds: 30
+      volumes:
+        - name: postgres-ca
+          secret:
+            secretName: ente-postgres-ca
+            items:
+              - key: ca.crt
+                path: ca.crt
 ---
 apiVersion: v1
 kind: Service
