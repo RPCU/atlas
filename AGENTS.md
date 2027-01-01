@@ -962,8 +962,8 @@ KV-v2 mount `secrets-production`). Paths in use:
 | vaultwarden       | 1.38.0-alpine                             | `clusters/production/vaultwarden/deploy.yaml`                                                             |
 | glance            | v0.8.8                                    | `clusters/production/glance/deploy.yaml`                                                                  |
 | ente server / web | commit `0ff1d2c4` / `57ff8552`            | `clusters/production/ente/{museum,web}.yaml`                                                              |
-| ente-code         | `e6665048` (RPCU/ente-code)               | `clusters/production/ente/code.yaml`                                                                      |
-| ente-immich       | `1a9595b0` (RPCU/ente-immich)             | `clusters/production/ente/immich.yaml`                                                                    |
+| ente-code         | `40219ac5` (RPCU/ente-code)               | `clusters/production/ente/code.yaml`                                                                      |
+| ente-immich       | `a5075389` (RPCU/ente-immich)             | `clusters/production/ente/immich.yaml`                                                                    |
 | garage (ente)     | v2.6.0                                    | `clusters/production/ente/garage.yaml`                                                                    |
 
 Crossplane / provider-zitadel / kgateway / cert-manager versions are pinned in
