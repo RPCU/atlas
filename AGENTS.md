@@ -958,7 +958,7 @@ KV-v2 mount `secrets-production`). Paths in use:
 | glance            | v0.8.8                                    | `clusters/production/glance/deploy.yaml`                                                                  |
 | ente server / web | commit `0ff1d2c4` / `57ff8552`            | `clusters/production/ente/{museum,web}.yaml`                                                              |
 | ente-code         | `e6665048` (RPCU/ente-code)               | `clusters/production/ente/code.yaml`                                                                      |
-| ente-immich       | `IMAGE_TAG` (RPCU/ente-immich)            | `clusters/production/ente/immich.yaml`                                                                    |
+| ente-immich       | `1a9595b0` (RPCU/ente-immich)             | `clusters/production/ente/immich.yaml`                                                                    |
 | garage (ente)     | v2.6.0                                    | `clusters/production/ente/garage.yaml`                                                                    |
 
 Crossplane / provider-zitadel / kgateway / cert-manager versions are pinned in
