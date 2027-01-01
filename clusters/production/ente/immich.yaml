@@ -35,7 +35,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: ente-immich
-          image: zot.rpcu.io/public/ente-immich:IMAGE_TAG
+          image: zot.rpcu.io/public/ente-immich:1a9595b0
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
