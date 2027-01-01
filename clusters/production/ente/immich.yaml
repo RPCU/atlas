@@ -1,0 +1,124 @@
+# Ente-to-Immich bridge (github.com/RPCU/ente-immich): a read-only,
+# Immich-compatible API over each person's Ente library, so Dawarich (and other
+# read-only Immich clients) can show their photos on the map.
+# - Port 8080, photos-link.rpcu.io: setup page behind Zitadel. A person links
+#   THEIR Ente account (the verified email of their RPCU account) by entering
+#   their master password once, and gets an API key.
+# - Port 8081: the Immich API, cluster-only (networkpolicy.yaml: Dawarich only).
+# Opting in gives this pod that person's Ente keys: their photos' dates,
+# places and thumbnails become readable here (sealed at rest with
+# ente-immich-seal). Its database holds only re-creatable links: not backed up.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ente-immich
+  labels:
+    app: ente-immich
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ente-immich
+  template:
+    metadata:
+      labels:
+        app: ente-immich
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsUser: 65532
+        runAsGroup: 65532
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: ente-immich
+          image: zot.rpcu.io/public/ente-immich:IMAGE_TAG
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: ENTE_IMMICH_LISTEN_PORT
+              value: "8080"
+            - name: ENTE_IMMICH_API_PORT
+              value: "8081"
+            - name: ENTE_IMMICH_PUBLIC_URL
+              value: https://photos-link.rpcu.io
+            - name: ENTE_IMMICH_OIDC_ISSUER
+              value: https://rpcu-gabeck.eu1.zitadel.cloud
+            - name: ENTE_IMMICH_ENTE_API
+              value: http://ente-museum.ente.svc:8080
+            - name: ENTE_IMMICH_OIDC_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: ente-immich-oidc
+                  key: attribute.client_id
+            - name: ENTE_IMMICH_OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: ente-immich-oidc
+                  key: attribute.client_secret
+            - name: ENTE_IMMICH_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: ente-immich-db
+                  key: dbUrl
+            # Seals the stored Ente keys. A new one makes every link unusable
+            # (people link again); Vault has a copy.
+            - name: ENTE_IMMICH_SEAL_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: ente-immich-seal
+                  key: password
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: api
+              containerPort: 8081
+          resources:
+            requests:
+              memory: 64Mi
+              cpu: 10m
+            limits:
+              # Decrypted file lists of every linked person are kept in memory.
+              memory: 512Mi
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ente-immich
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+    - name: api
+      port: 8081
+      targetPort: api
+  selector:
+    app: ente-immich
+---
+# Its own database in Ente's Postgres: it never sees museum's tables.
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: ente-immich
+spec:
+  name: ente_immich
+  owner: ente_immich
+  cluster:
+    name: ente-postgres

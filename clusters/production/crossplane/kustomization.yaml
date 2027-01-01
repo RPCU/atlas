@@ -28,6 +28,7 @@ resources:
   - oidc-twenty.yaml
   - oidc-vaultwarden.yaml
   - oidc-ente-code.yaml
+  - oidc-ente-immich.yaml
   - oidc-omnibus.yaml
   - oidc-komga.yaml
   - oidc-garage.yaml
