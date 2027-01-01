@@ -31,6 +31,7 @@ spec:
       securityContext:
         runAsUser: 65532
         runAsGroup: 65532
+        fsGroup: 65532 # the upload scratch volume (NFS) is group-writable
         runAsNonRoot: true
         seccompProfile:
           type: RuntimeDefault
@@ -53,6 +54,9 @@ spec:
               value: /apps
             - name: ENTE_IMMICH_API_PUBLIC_URL
               value: https://photos-api.rpcu.io/immich
+            # Uploads are encrypted on the way in to here (ciphertext only).
+            - name: ENTE_IMMICH_UPLOAD_DIR
+              value: /var/spool/ente-immich
             # Presigned photo downloads: only from Ente's own storage.
             - name: ENTE_IMMICH_STORAGE_HOSTS
               value: photos-s3.rpcu.io
@@ -87,6 +91,8 @@ spec:
             - name: postgres-ca
               mountPath: /etc/ente-postgres-ca
               readOnly: true
+            - name: uploads
+              mountPath: /var/spool/ente-immich
           ports:
             - name: http
               containerPort: 8080
@@ -100,7 +106,8 @@ spec:
               # Connecting derives the Ente key with Argon2, up to ~1 GiB, one
               # connection at a time; plus the decrypted file lists of everyone
               # connected, kept in memory.
-              memory: 1536Mi
+              # Ente's Argon2 at login (up to 1 GiB) + two image decodes.
+              memory: 2Gi
           readinessProbe:
             httpGet:
               path: /healthz
@@ -112,6 +119,17 @@ spec:
               port: http
             periodSeconds: 30
       volumes:
+        # Scratch for uploads in progress (4 at most, 4 GiB each): created and
+        # deleted with the pod, single copy, off the node's own disk.
+        - name: uploads
+          ephemeral:
+            volumeClaimTemplate:
+              spec:
+                accessModes: ["ReadWriteOnce"]
+                storageClassName: ceph-cephfs-single
+                resources:
+                  requests:
+                    storage: 20Gi
         - name: postgres-ca
           secret:
             secretName: ente-postgres-ca
