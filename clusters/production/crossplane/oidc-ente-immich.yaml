@@ -25,7 +25,7 @@ spec:
     postLogoutRedirectUris: []
     projectId: "370001231784969038" # public
     redirectUris:
-      - https://photos-link.rpcu.io/callback
+      - https://photos-code.rpcu.io/apps/callback
     responseTypes:
       - OIDC_RESPONSE_TYPE_CODE
     skipNativeAppSuccessPage: false

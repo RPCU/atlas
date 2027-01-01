@@ -109,13 +109,16 @@ for (const scheme of ["light", "dark"]) {
       frame: frame.getPropertyValue("--photos-gallery-frame").trim(),
       paper: frame.getPropertyValue("--mui-palette-background-paper").trim(),
       planClick: box.querySelector(".t-plan").getBoundingClientRect().width,
-      otherApps: box.querySelector(".rpcu-other-apps")?.getAttribute("href") || "",
+      account: [...box.querySelectorAll(".rpcu-account a")].map((a) => a.getAttribute("href")).join(" "),
     };
     box.remove();
     return out;
   });
   check(gallery.planClick === 0, `${scheme}: settings storage card does not open the plan picker`);
-  check(gallery.otherApps === "https://photos-link.rpcu.io", `${scheme}: settings link to "Use your photos in other apps"`);
+  check(
+    gallery.account === "https://photos-code.rpcu.io/apps https://photos-code.rpcu.io/",
+    `${scheme}: settings "RPCU Photos account" box links to other apps and the app setup`,
+  );
   check(gallery.icon >= 20, `${scheme}: gallery menu icons fit in their button (${gallery.icon}px of 24 inside)`);
   check(gallery.logo, `${scheme}: RPCU logo at the top of the gallery menu`);
   check(!/rgb\(8, 194, 37\)/.test(gallery.upload), `${scheme}: hardcoded green buttons recoloured (${gallery.upload})`);

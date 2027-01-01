@@ -133,7 +133,7 @@ the `atlas` Flux Kustomization reconciles):
 - `oidc-komga.yaml` - `Oidc` app for Komga's **native** OIDC login (Spring registration `zitadel`, redirect `https://komga.rpcu.io/login/oauth2/code/zitadel`), project `370001231784969038` ("public"), no role assertion (Komga has no group→role mapping). Connection secret `komga-oidc` → ns media
 - `oidc-airtrail.yaml` - `Oidc` app for AirTrail's **native** OIDC login (discovery; redirect `https://airtrail.rpcu.io/login`), project `370001231784969038` ("public"), no role assertion. Connection secret `airtrail-oidc` → **ns airtrail**
 - `oidc-ente-code.yaml` - `Oidc` app for the **Ente code page** (`photos-code.rpcu.io`, redirect `/callback`, code flow + PKCE, no refresh tokens), project `370001231784969038` ("public"). Connection secret `ente-code-oidc` → **ns ente**
-- `oidc-ente-immich.yaml` - `Oidc` app for the **Ente-to-Immich bridge's setup page** (`photos-link.rpcu.io`, redirect `/callback`), project "public". Connection secret `ente-immich-oidc` → **ns ente**
+- `oidc-ente-immich.yaml` - `Oidc` app for the **Ente-to-Immich bridge's setup page** (`photos-code.rpcu.io/apps`, redirect `/apps/callback`), project "public". Connection secret `ente-immich-oidc` → **ns ente**
 
 > **Shared Zitadel ownership.** The Zitadel org `rpcu` (`369994019545117645`)
 > and its projects are OWNED by the argus openstack cluster overlay. Atlas
@@ -533,7 +533,7 @@ with `kustomize.toolkit.fluxcd.io/prune: disabled`):
       Ente's `justSignedUp` flag is dropped. Nor anywhere else: the settings storage card
       (`[data-sidebar-subscription]`) shows usage only, its plan picker click is hidden
       (style.css), the settings search drops "Manage subscription" (script.js), and the
-      free-plan and quota texts say RPCU gives the storage (strings.sed). Under the storage card, a "Use your photos in other apps" link to the Ente-to-Immich bridge (`photos-link.rpcu.io`, script.js `otherAppsLink`).
+      free-plan and quota texts say RPCU gives the storage (strings.sed). Under the storage card, an "RPCU Photos account" box explaining its two pages: "Your photos in other apps" (`photos-code.rpcu.io/apps`) and "Phone and desktop apps" (`photos-code.rpcu.io/`), script.js `accountLinks`.
     - `style.css`: RPCU palette (homepage's) with an Immich-like feel. Only Ente's theme
       variables (`--mui-palette-*`, and `--auth-ui-*` of the login screens, set by Ente
       through a generated class, so overridden on `:root *` with `!important`), MUI's `Mui*` classes and `rpcu-*` classes:
@@ -571,13 +571,18 @@ with `kustomize.toolkit.fluxcd.io/prune: disabled`):
     are unchanged (RPCU/ente-code README); then ask the app for a code and read it on
     `photos-code.rpcu.io`. For the web image: roll out, then `kubectl logs` the init
     container `apps` ("RPCU layer: all checks passed") and run `web/smoke-test.mjs`.
-  - `immich.yaml` - **Ente-to-Immich bridge** (repo `RPCU/ente-immich`): a read-only,
-    Immich-compatible API over each person's Ente library, for Dawarich and other
-    Immich clients (TREK…). `photos-link.rpcu.io`: setup page behind Zitadel (8080),
-    where a person connects THEIR Ente account (verified email) with their master
-    password and gets an API key. The API (key on every call) is on its **own host**
-    `photos-immich.rpcu.io` (never the setup page's origin) and in-cluster at
-    `http://ente-immich.ente.svc:8081` for Dawarich. Network: `ente-ingress` leaves the
+  - `immich.yaml` - **Ente-to-Immich bridge** (repo `RPCU/ente-immich`): an
+    Immich-compatible API over each person's Ente library, for Dawarich, TREK and other
+    Immich apps: reads and writes (upload, favourite, archive, albums, date/place/
+    description); **deletes only ever go to Ente's trash**. One "RPCU Photos account"
+    site, `photos-code.rpcu.io`: `/` = ente-code (sign-in codes, app setup), `/apps` =
+    the bridge's setup page (8080, behind Zitadel), where a person connects THEIR Ente
+    account (verified email) with their master password and gets an API key. Cookie
+    names never collide (`__Host-ente-immich*` vs `__Secure-ente-code-login`). The API
+    (key on every call) is `https://photos-api.rpcu.io/immich` (route rewrites to the
+    bridge's 8081; never the setup page's origin) and in-cluster
+    `http://ente-immich.ente.svc:8081` for Dawarich. `photos-link.rpcu.io` only
+    redirects to `/apps` (old address). Network: `ente-ingress` leaves the
     bridge out; `ente-immich-ingress` (gateway 8080+8081, Dawarich 8081) and the Cilium
     policy `ente-immich-egress` (museum, Postgres, DNS, and by name only Zitadel and
     `photos-s3.rpcu.io`). Postgres over `verify-full` with `ente-postgres-ca`. **Connecting gives this pod that

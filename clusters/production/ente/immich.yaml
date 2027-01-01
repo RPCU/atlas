@@ -1,11 +1,12 @@
-# Ente-to-Immich bridge (github.com/RPCU/ente-immich): a read-only,
-# Immich-compatible API over each person's Ente library, so Dawarich (and other
-# read-only Immich clients, such as TREK) can show their photos.
-# - Port 8080, photos-link.rpcu.io: setup page behind Zitadel. A person links
+# Ente-to-Immich bridge (github.com/RPCU/ente-immich): an Immich-compatible API
+# over each person's Ente library, so Dawarich, TREK and other Immich apps can
+# show (and add to) their photos. Deletes only ever go to Ente's trash.
+# - Port 8080, photos-code.rpcu.io/apps ("Other apps" of the RPCU Photos
+#   account, beside ente-code's sign-in codes): behind Zitadel. A person links
 #   THEIR Ente account (the verified email of their RPCU account) by entering
 #   their master password once, and gets an API key.
-# - Port 8081: the read-only Immich API, for Dawarich (in-cluster URL) and for
-#   apps outside RPCU such as TREK (photos-immich.rpcu.io), per-person key.
+# - Port 8081: the Immich API, for Dawarich (in-cluster URL) and for apps
+#   outside RPCU such as TREK (photos-api.rpcu.io/immich), per-person key.
 # Opting in gives this pod that person's Ente keys: their photos' dates,
 # places and thumbnails become readable here (sealed at rest with
 # ente-immich-seal). Its database holds only re-creatable links: not backed up.
@@ -47,9 +48,11 @@ spec:
             - name: ENTE_IMMICH_API_PORT
               value: "8081"
             - name: ENTE_IMMICH_PUBLIC_URL
-              value: https://photos-link.rpcu.io
+              value: https://photos-code.rpcu.io
+            - name: ENTE_IMMICH_BASE_PATH
+              value: /apps
             - name: ENTE_IMMICH_API_PUBLIC_URL
-              value: https://photos-immich.rpcu.io
+              value: https://photos-api.rpcu.io/immich
             # Presigned photo downloads: only from Ente's own storage.
             - name: ENTE_IMMICH_STORAGE_HOSTS
               value: photos-s3.rpcu.io
