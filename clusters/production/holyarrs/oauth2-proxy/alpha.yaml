@@ -13,15 +13,17 @@ injectRequestHeaders:
   # Zitadel's user id: stable even when someone renames their login.
   - name: Remote-User
     values:
-      - claim: user
+      - claimSource:
+          claim: user
   - name: Remote-Name
     values:
-      - claim: preferred_username
+      - claimSource:
+          claim: preferred_username
 providers:
   - id: zitadel
     provider: oidc
     name: ZITADEL
-    clientID: ${OAUTH2_PROXY_CLIENT_ID}
+    clientID: "${OAUTH2_PROXY_CLIENT_ID}"
     clientSecretFile: /run/secrets/admin-oidc/client-secret
     oidcConfig:
       issuerURL: https://rpcu-gabeck.eu1.zitadel.cloud
