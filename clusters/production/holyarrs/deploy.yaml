@@ -198,6 +198,32 @@ spec:
             - name: admin-oidc
               mountPath: /run/secrets/admin-oidc
               readOnly: true
+        # Makes admins of the people who come in through the oauth2-proxy
+        # (Zitadel administration project): HolyArrs ignores role headers.
+        - name: promote-admins
+          image: python:3.15-alpine
+          command: ["python3", "-I", "-u", "/config-file/promote-admins.py"]
+          resources:
+            requests:
+              cpu: 1m
+              memory: 16Mi
+            limits:
+              memory: 48Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: config-file
+              mountPath: /config-file
+              readOnly: true
+            - name: owner
+              mountPath: /run/secrets/owner
+              readOnly: true
+            - name: api-key
+              mountPath: /run/secrets/api-key
+              readOnly: true
       volumes:
         - name: oauth2-proxy-config
           configMap:
