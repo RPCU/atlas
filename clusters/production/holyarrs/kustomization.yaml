@@ -9,12 +9,8 @@ resources:
   - secrets.yaml
   - pushsecret.yaml
   - networkpolicy.yaml
-  - oauth2-proxy/secrets.yaml
 configMapGenerator:
   # HolyArrs' own config file, applied at every start (a change restarts it).
   - name: holyarrs-config-file
     files:
       - holyarrs.yaml=config/holyarrs.yaml
-  - name: holyarrs-oauth2-proxy
-    files:
-      - alpha.yaml=oauth2-proxy/alpha.yaml

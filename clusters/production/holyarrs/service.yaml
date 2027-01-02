@@ -5,18 +5,8 @@ metadata:
 spec:
   type: ClusterIP
   ports:
-    # The whole app: Library, Settings, people. Called directly by Jellysweep
-    # and Glance (old-app API, their own keys); people come through "admin".
     - name: holyarrs
       port: 6262
       targetPort: holyarrs
-    # oauth2-proxy sidecars: admin (in front of 6262, internal route) and
-    # public (in front of 6263, public route).
-    - name: admin
-      port: 4180
-      targetPort: admin
-    - name: public
-      port: 4181
-      targetPort: public
   selector:
     app: holyarrs
