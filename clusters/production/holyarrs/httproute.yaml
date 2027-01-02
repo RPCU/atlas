@@ -20,8 +20,9 @@ spec:
         - name: holyarrs
           port: 6263
 ---
-# Internal (VPN): the whole app. Sign in with the owner password (Vault
-# secrets-production/holyarrs/owner); single sign-on ends at the public name.
+# Internal (VPN): the whole app, behind the oauth2-proxy sidecar (Zitadel,
+# administration project), then HolyArrs' "trusted proxy" sign-in button.
+# The owner password (Vault secrets-production/holyarrs/owner) still works.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -39,4 +40,4 @@ spec:
             value: /
       backendRefs:
         - name: holyarrs
-          port: 6262
+          port: 4180
