@@ -15,7 +15,6 @@ configMapGenerator:
   - name: holyarrs-config-file
     files:
       - holyarrs.yaml=config/holyarrs.yaml
-      - promote-admins.py=config/promote-admins.py
   - name: holyarrs-oauth2-proxy
     files:
       - alpha.yaml=oauth2-proxy/alpha.yaml
