@@ -65,9 +65,23 @@ spec:
               value: ':6263'
             - name: HOLYARRS_ALLOWED_HOSTS
               value: holyarrs.rpcu.io,holyarrs.production.rpcu.lan
-            # The pod range: only the gateways can connect (networkpolicy.yaml).
+            # The pod range (only the gateways reach 6263, networkpolicy.yaml)
+            # and the oauth2-proxy sidecar on localhost.
             - name: HOLYARRS_TRUSTED_PROXIES
-              value: 10.208.0.0/16
+              value: 10.208.0.0/16,127.0.0.1/32
+            # Admin page: the oauth2-proxy sidecar (Zitadel administration
+            # project) signs people in and passes Remote-User. Only localhost
+            # is trusted for it, so Jellysweep and Glance, which call 6262
+            # directly, can't claim a name. A new name joins as a member; the
+            # owner gives the admin role once (role headers are ignored).
+            - name: HOLYARRS_FORWARD_AUTH_ENABLED
+              value: 'true'
+            - name: HOLYARRS_FORWARD_AUTH_ISSUER
+              value: https://holyarrs.production.rpcu.lan
+            - name: HOLYARRS_FORWARD_AUTH_TRUSTED_PEERS
+              value: 127.0.0.1/32,::1/128
+            - name: HOLYARRS_FORWARD_AUTH_ALLOW_JOIN
+              value: 'true'
             # The image version is set here (Renovate), not by the app.
             - name: HOLYARRS_UPDATES
               value: 'off'
@@ -135,7 +149,63 @@ spec:
             - name: oidc
               mountPath: /run/secrets/oidc
               readOnly: true
+        - name: oauth2-proxy
+          image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6
+          args:
+            - --alpha-config=/etc/oauth2-proxy/alpha.yaml
+            - --email-domain=*
+            - --redirect-url=https://holyarrs.production.rpcu.lan/oauth2/callback
+            - --skip-provider-button=true
+            - --cookie-secure=true
+            - --cookie-name=_holyarrs_admin
+            - --reverse-proxy=true
+          env:
+            - name: OAUTH2_PROXY_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: holyarrs-admin-oidc
+                  key: attribute.client_id
+            - name: OAUTH2_PROXY_COOKIE_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: holyarrs-oauth2-proxy
+                  key: cookie-secret
+          ports:
+            - name: admin
+              containerPort: 4180
+          readinessProbe:
+            httpGet:
+              path: /ping
+              port: admin
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: oauth2-proxy-config
+              mountPath: /etc/oauth2-proxy
+              readOnly: true
+            - name: admin-oidc
+              mountPath: /run/secrets/admin-oidc
+              readOnly: true
       volumes:
+        - name: oauth2-proxy-config
+          configMap:
+            name: holyarrs-oauth2-proxy
+        - name: admin-oidc
+          secret:
+            secretName: holyarrs-admin-oidc
+            items:
+              - key: attribute.client_secret
+                path: client-secret
         - name: config
           persistentVolumeClaim:
             claimName: holyarrs-config

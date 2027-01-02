@@ -1,0 +1,31 @@
+# oauth2-proxy sidecar in front of the whole HolyArrs app (internal page).
+# Alpha config: the only way to name the header HolyArrs reads (Remote-User).
+# Injected headers are stripped from the incoming request first, so a visitor
+# cannot send their own. ${...} comes from the container's environment.
+server:
+  BindAddress: 0.0.0.0:4180
+upstreamConfig:
+  upstreams:
+    - id: holyarrs
+      path: /
+      uri: http://127.0.0.1:6262
+injectRequestHeaders:
+  # Zitadel's user id: stable even when someone renames their login.
+  - name: Remote-User
+    values:
+      - claim: user
+  - name: Remote-Name
+    values:
+      - claim: preferred_username
+providers:
+  - id: zitadel
+    provider: oidc
+    name: ZITADEL
+    clientID: ${OAUTH2_PROXY_CLIENT_ID}
+    clientSecretFile: /run/secrets/admin-oidc/client-secret
+    oidcConfig:
+      issuerURL: https://rpcu-gabeck.eu1.zitadel.cloud
+      emailClaim: email
+      userIDClaim: sub
+      audienceClaims:
+        - aud

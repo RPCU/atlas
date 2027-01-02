@@ -1,7 +1,9 @@
-# Only the gateways reach HolyArrs. This is what makes trusting the whole pod
-# range in HOLYARRS_TRUSTED_PROXIES safe: no other pod can connect and claim a
-# visitor's address. (Kubelet probes come from the node and are allowed by
-# Cilium.)
+# The gateways reach the requests-only port (public) and the oauth2-proxy
+# sidecar (internal); never 6262 itself. So trusting the pod range in
+# HOLYARRS_TRUSTED_PROXIES is safe, and only the sidecar (localhost) can pass a
+# signed-in name. 6262 is open to the apps that use HolyArrs' old-app API
+# (Jellysweep in media, the homepage in glance) with their own keys.
+# (Kubelet probes come from the node and are allowed by Cilium.)
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -18,5 +20,14 @@ spec:
             matchLabels:
               kubernetes.io/metadata.name: kgateway-system
       ports:
-        - port: 6262
         - port: 6263
+        - port: 4180
+    - from:
+        - podSelector:
+            matchLabels:
+              app: jellysweep
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: glance
+      ports:
+        - port: 6262
