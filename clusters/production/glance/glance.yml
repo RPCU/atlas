@@ -360,10 +360,6 @@ pages:
               - title: Seerr | Ask for a film or series to be added
                 url: https://seerr.rpcu.io
                 icon: di:jellyseerr
-              - title: HolyArrs | New way to ask for films and series (on trial)
-                url: https://holyarrs.rpcu.io
-                check-url: https://holyarrs.rpcu.io/ping
-                icon: mdi:movie-search
               - title: Party | Watch or listen together with friends
                 url: https://party.rpcu.io
                 check-url: https://party.rpcu.io/healthz
