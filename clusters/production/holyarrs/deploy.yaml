@@ -161,7 +161,6 @@ spec:
             - --reverse-proxy=true
             # Forwarded addresses only from the pod range (the gateways).
             - --trusted-proxy-ip=10.208.0.0/16
-            - --code-challenge-method=S256
           env:
             - name: OAUTH2_PROXY_CLIENT_ID
               valueFrom:
