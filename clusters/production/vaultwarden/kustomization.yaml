@@ -10,6 +10,7 @@ resources:
   - deploy.yaml
   - service.yaml
   - httproute.yaml
+  - networkpolicy.yaml
 configMapGenerator:
   # RPCU theme and icons (a change restarts Vaultwarden). PNGs are stored as
   # *.img: Flux source-controller drops *.png from the artifact.

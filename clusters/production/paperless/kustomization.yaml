@@ -5,6 +5,7 @@ resources:
   - namespace.yaml
   - httproute.yaml
   - portal.yaml
+  - networkpolicy.yaml
 # Images are stored as *.img: Flux drops *.png from the source artifact.
 configMapGenerator:
   - name: paperless-portal
