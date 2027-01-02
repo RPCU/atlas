@@ -3,9 +3,12 @@
 # - /media is mounted read-only, so it can't move, rename or delete a file;
 # - qBittorrent is locked read-only (HOLYARRS_READONLY_DOWNLOADERS);
 # - everything imported from the old apps arrives paused (Indexers,
-#   Downloaders, lists), so it searches and grabs nothing.
-# Switching over = make /media writable, drop the read-only lock, resume the
-# Indexers and Downloaders in HolyArrs, and stop the old apps.
+#   Downloaders, lists), so it searches and grabs nothing;
+# - config/holyarrs.yaml keeps the Library folders look-only and hands-off
+#   mode on (HolyArrs refuses a read-only folder unless it is look-only).
+# Switching over = make /media writable, look_only false and hands-off off in
+# config/holyarrs.yaml, drop the read-only lock, resume the Indexers and
+# Downloaders in HolyArrs, and stop the old apps.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -76,6 +79,8 @@ spec:
               value: /run/secrets/owner/password
             - name: HOLYARRS_API_KEY_FILE
               value: /run/secrets/api-key/api-key
+            - name: HOLYARRS_CONFIG_FILE
+              value: /config-file/holyarrs.yaml
             # Zitadel, public project: anyone with an RPCU account can join,
             # as a member who can only ask (no group makes anyone admin).
             - name: HOLYARRS_OIDC_ENABLED
@@ -118,6 +123,9 @@ spec:
               readOnly: true
             - name: tmp
               mountPath: /tmp
+            - name: config-file
+              mountPath: /config-file
+              readOnly: true
             - name: owner
               mountPath: /run/secrets/owner
               readOnly: true
@@ -137,6 +145,9 @@ spec:
             readOnly: true
         - name: tmp
           emptyDir: {}
+        - name: config-file
+          configMap:
+            name: holyarrs-config-file
         - name: owner
           secret:
             secretName: holyarrs-owner

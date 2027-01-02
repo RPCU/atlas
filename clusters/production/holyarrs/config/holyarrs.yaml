@@ -1,0 +1,23 @@
+# Applied by HolyArrs at every start (HOLYARRS_CONFIG_FILE): what differs is
+# changed back to this, nothing is removed. Keys and passwords never go here.
+version: 1
+# TRIAL: the Library folders are look-only (HolyArrs never downloads into,
+# renames, moves or deletes anything in them; /media is also mounted
+# read-only) and hands-off mode is on (no scans, no file jobs, no subtitles).
+# Switching over: look_only false, hands-off off, /media writable.
+library_folders:
+  - path: /media/movies
+    kind: movie
+    label: movies
+    look_only: true
+  - path: /media/animes
+    kind: show
+    label: animes
+    look_only: true
+  - path: /media/tvshows
+    kind: show
+    label: tvshows
+    look_only: true
+settings:
+  hands-off:
+    on: true
