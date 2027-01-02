@@ -56,36 +56,40 @@ spec:
           ports:
             - name: holyarrs
               containerPort: 6262
-            - name: requests
-              containerPort: 6263
           env:
             - name: TZ
               value: Europe/Paris
-            - name: HOLYARRS_REQUESTS_ADDR
-              value: ':6263'
             - name: HOLYARRS_ALLOWED_HOSTS
-              value: holyarrs.rpcu.io,holyarrs.production.rpcu.lan
-            # People only come through the oauth2-proxy sidecars on localhost.
+              value: holyarrs.rpcu.io
+            # The pod range: only the gateways reach the app's port from
+            # outside the namespace rules (networkpolicy.yaml).
             - name: HOLYARRS_TRUSTED_PROXIES
-              value: 127.0.0.1/32
-            # Sign-in: both pages go through an oauth2-proxy sidecar that
-            # signs people in with Zitadel and passes Remote-User (their
-            # Zitadel user id), so one person has ONE account on both pages.
-            # Public page: Zitadel public project, requests-only port.
-            # Admin page: administration project only, whole app.
-            # Only localhost is trusted, so Jellysweep and Glance, which call
-            # 6262 directly, can't claim a name. Newcomers join as members who
-            # can only ask; the admin role is given once, by hand (HolyArrs
-            # ignores role headers). The issuer is only the source's label:
-            # changing it would make everyone a new account.
-            - name: HOLYARRS_FORWARD_AUTH_ENABLED
+              value: 10.208.0.0/16
+            # Sign-in: Zitadel only (public project). Anyone with an RPCU
+            # account joins as a member who can only ask; the "groups" claim
+            # (argus groupsClaim action, role assertion on the client) makes
+            # public-admin admins, set again at each sign-in: out of the group
+            # = member at the next sign-in. The password form is hidden
+            # (branding/rpcu.css) and refused at the gateway (httproute.yaml).
+            - name: HOLYARRS_OIDC_ENABLED
               value: 'true'
-            - name: HOLYARRS_FORWARD_AUTH_ISSUER
-              value: https://holyarrs.production.rpcu.lan
-            - name: HOLYARRS_FORWARD_AUTH_TRUSTED_PEERS
-              value: 127.0.0.1/32,::1/128
-            - name: HOLYARRS_FORWARD_AUTH_ALLOW_JOIN
+            - name: HOLYARRS_OIDC_ISSUER
+              value: https://rpcu-gabeck.eu1.zitadel.cloud
+            - name: HOLYARRS_OIDC_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: holyarrs-oidc
+                  key: attribute.client_id
+            - name: HOLYARRS_OIDC_CLIENT_SECRET_FILE
+              value: /run/secrets/oidc/client-secret
+            - name: HOLYARRS_OIDC_REDIRECT_URL
+              value: https://holyarrs.rpcu.io/api/v1/auth/oidc/callback
+            - name: HOLYARRS_OIDC_ALLOW_JOIN
               value: 'true'
+            - name: HOLYARRS_OIDC_GROUPS_CLAIM
+              value: groups
+            - name: HOLYARRS_OIDC_GROUP_ROLES
+              value: public-admin=admin
             # The image version is set here (Renovate), not by the app.
             - name: HOLYARRS_UPDATES
               value: 'off'
@@ -133,124 +137,10 @@ spec:
             - name: api-key
               mountPath: /run/secrets/api-key
               readOnly: true
-        # Admin page (whole app): Zitadel administration project only.
-        - name: oauth2-proxy
-          image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6
-          args:
-            - --alpha-config=/etc/oauth2-proxy/alpha.yaml
-            - --email-domain=*
-            - --redirect-url=https://holyarrs.production.rpcu.lan/oauth2/callback
-            - --skip-provider-button=true
-            - --cookie-secure=true
-            - --cookie-name=_holyarrs_admin
-            - --reverse-proxy=true
-            # Forwarded addresses only from the pod range (the gateways).
-            - --trusted-proxy-ip=10.208.0.0/16
-          env:
-            - name: PROXY_PORT
-              value: '4180'
-            - name: UPSTREAM
-              value: http://127.0.0.1:6262
-            - name: OAUTH2_PROXY_CLIENT_ID
-              valueFrom:
-                secretKeyRef:
-                  name: holyarrs-admin-oidc
-                  key: attribute.client_id
-            - name: OAUTH2_PROXY_COOKIE_SECRET
-              valueFrom:
-                secretKeyRef:
-                  name: holyarrs-oauth2-proxy
-                  key: cookie-secret
-          ports:
-            - name: admin
-              containerPort: 4180
-          readinessProbe:
-            httpGet:
-              path: /ping
-              port: admin
-            periodSeconds: 10
-          resources:
-            requests:
-              cpu: 5m
-              memory: 16Mi
-            limits:
-              memory: 64Mi
-          securityContext:
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            capabilities:
-              drop: ["ALL"]
-          volumeMounts:
-            - name: oauth2-proxy-config
-              mountPath: /etc/oauth2-proxy
-              readOnly: true
-            - name: admin-oidc
-              mountPath: /run/secrets/oidc
-              readOnly: true
-        # Public page (requests-only port): Zitadel public project.
-        - name: oauth2-proxy-public
-          image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6
-          args:
-            - --alpha-config=/etc/oauth2-proxy/alpha.yaml
-            - --email-domain=*
-            - --redirect-url=https://holyarrs.rpcu.io/oauth2/callback
-            - --skip-provider-button=true
-            - --cookie-secure=true
-            - --cookie-name=_holyarrs
-            - --reverse-proxy=true
-            # Forwarded addresses only from the pod range (the gateways).
-            - --trusted-proxy-ip=10.208.0.0/16
-          env:
-            - name: PROXY_PORT
-              value: '4181'
-            - name: UPSTREAM
-              value: http://127.0.0.1:6263
-            - name: OAUTH2_PROXY_CLIENT_ID
-              valueFrom:
-                secretKeyRef:
-                  name: holyarrs-oidc
-                  key: attribute.client_id
-            - name: OAUTH2_PROXY_COOKIE_SECRET
-              valueFrom:
-                secretKeyRef:
-                  name: holyarrs-oauth2-proxy
-                  key: cookie-secret
-          ports:
-            - name: public
-              containerPort: 4181
-          readinessProbe:
-            httpGet:
-              path: /ping
-              port: public
-            periodSeconds: 10
-          resources:
-            requests:
-              cpu: 5m
-              memory: 16Mi
-            limits:
-              memory: 64Mi
-          securityContext:
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            capabilities:
-              drop: ["ALL"]
-          volumeMounts:
-            - name: oauth2-proxy-config
-              mountPath: /etc/oauth2-proxy
-              readOnly: true
             - name: oidc
               mountPath: /run/secrets/oidc
               readOnly: true
       volumes:
-        - name: oauth2-proxy-config
-          configMap:
-            name: holyarrs-oauth2-proxy
-        - name: admin-oidc
-          secret:
-            secretName: holyarrs-admin-oidc
-            items:
-              - key: attribute.client_secret
-                path: client-secret
         - name: config
           persistentVolumeClaim:
             claimName: holyarrs-config

@@ -19,7 +19,6 @@ resources:
   - oidc-sonarr.yaml
   - oidc-seerr.yaml
   - oidc-holyarrs.yaml
-  - oidc-holyarrs-admin.yaml
   - oidc-bazarr.yaml
   - oidc-jellystat.yaml
   - oidc-jellysweep.yaml

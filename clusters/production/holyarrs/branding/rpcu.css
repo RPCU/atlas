@@ -38,16 +38,15 @@
 .bm { background: url(__ICON__) center / contain no-repeat; border-radius: 50%; }
 .bm > svg.brand-mark, .bm > .hat, .bm > .deco { visibility: hidden; }
 
-/* Sign-in page: Zitadel only. Both pages sit behind an oauth2-proxy, so the
-   one way in is the trusted proxy button, relabelled. Only while that button
-   is there, so a page without it keeps the password form. */
-[data-signin-panel]:has(.prov[data-way='forward_auth']) :is(form, .or, .forgot, details.help) { display: none !important; }
-[data-signin-panel] .prov[data-way='forward_auth'] {
+/* Sign-in page: Zitadel only, the single sign-on button relabelled. Only
+   while that button is there, so a page without it keeps the password form. */
+[data-signin-panel]:has(.prov[data-way='oidc']) :is(form, .or, .forgot, details.help) { display: none !important; }
+[data-signin-panel] .prov[data-way='oidc'] {
   background: #1775a1 !important; border-color: transparent !important; color: #fff !important;
 }
 @media (hover: hover) {
-  [data-signin-panel] .prov[data-way='forward_auth']:not(:disabled):hover { background: #105f84 !important; }
+  [data-signin-panel] .prov[data-way='oidc']:not(:disabled):hover { background: #105f84 !important; }
 }
-[data-signin-panel] .prov[data-way='forward_auth'] svg { stroke: #fff !important; }
-[data-signin-panel] .prov[data-way='forward_auth'] > span { font-size: 0; }
-[data-signin-panel] .prov[data-way='forward_auth'] > span::after { content: 'Login with Zitadel'; font-size: 16px; }
+[data-signin-panel] .prov[data-way='oidc'] svg { stroke: #fff !important; }
+[data-signin-panel] .prov[data-way='oidc'] > span { font-size: 0; }
+[data-signin-panel] .prov[data-way='oidc'] > span::after { content: 'Login with Zitadel'; font-size: 16px; }

@@ -4,7 +4,7 @@ metadata:
   name: holyarrs
 spec:
   forProvider:
-    accessTokenRoleAssertion: false
+    accessTokenRoleAssertion: true
     accessTokenType: OIDC_TOKEN_TYPE_BEARER
     additionalOrigins: []
     appType: OIDC_APP_TYPE_WEB
@@ -13,15 +13,15 @@ spec:
     devMode: false
     grantTypes:
       - OIDC_GRANT_TYPE_AUTHORIZATION_CODE
-    idTokenRoleAssertion: false
-    idTokenUserinfoAssertion: false
+    idTokenRoleAssertion: true
+    idTokenUserinfoAssertion: true
     name: holyarrs
     orgId: "369994019545117645"
     postLogoutRedirectUris:
       - "*"
     projectId: "370001231784969038" # public
     redirectUris:
-      - https://holyarrs.rpcu.io/oauth2/callback
+      - https://holyarrs.rpcu.io/api/v1/auth/oidc/callback
     responseTypes:
       - OIDC_RESPONSE_TYPE_CODE
     skipNativeAppSuccessPage: false
