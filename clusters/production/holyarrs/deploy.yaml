@@ -24,6 +24,9 @@ spec:
       labels:
         app: holyarrs
     spec:
+      # The Service "holyarrs" would inject HOLYARRS_PORT=tcp://...:6262, which
+      # HolyArrs reads as its own port setting and refuses to start.
+      enableServiceLinks: false
       securityContext:
         # HolyArrs then changes no owners; PUID/PGID are not used.
         runAsUser: 1000
