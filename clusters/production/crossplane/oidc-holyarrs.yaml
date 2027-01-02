@@ -21,7 +21,7 @@ spec:
       - "*"
     projectId: "370001231784969038" # public
     redirectUris:
-      - https://holyarrs.rpcu.io/api/v1/auth/oidc/callback
+      - https://holyarrs.rpcu.io/oauth2/callback
     responseTypes:
       - OIDC_RESPONSE_TYPE_CODE
     skipNativeAppSuccessPage: false
