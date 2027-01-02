@@ -72,8 +72,10 @@ spec:
             # Admin page: the oauth2-proxy sidecar (Zitadel administration
             # project) signs people in and passes Remote-User. Only localhost
             # is trusted for it, so Jellysweep and Glance, which call 6262
-            # directly, can't claim a name. A new name joins as a member; the
-            # owner gives the admin role once (role headers are ignored).
+            # directly, can't claim a name. No joining: the proxy only signs in
+            # people who linked it to their account (My account > Linked
+            # sign-ins > Link > Trusted proxy), so one person has one account
+            # whichever page they use; an unlinked name is refused.
             - name: HOLYARRS_FORWARD_AUTH_ENABLED
               value: 'true'
             - name: HOLYARRS_FORWARD_AUTH_ISSUER
@@ -81,7 +83,7 @@ spec:
             - name: HOLYARRS_FORWARD_AUTH_TRUSTED_PEERS
               value: 127.0.0.1/32,::1/128
             - name: HOLYARRS_FORWARD_AUTH_ALLOW_JOIN
-              value: 'true'
+              value: 'false'
             # The image version is set here (Renovate), not by the app.
             - name: HOLYARRS_UPDATES
               value: 'off'
@@ -197,32 +199,6 @@ spec:
               readOnly: true
             - name: admin-oidc
               mountPath: /run/secrets/admin-oidc
-              readOnly: true
-        # Makes admins of the people who come in through the oauth2-proxy
-        # (Zitadel administration project): HolyArrs ignores role headers.
-        - name: promote-admins
-          image: python:3.15-alpine
-          command: ["python3", "-I", "-u", "/config-file/promote-admins.py"]
-          resources:
-            requests:
-              cpu: 1m
-              memory: 16Mi
-            limits:
-              memory: 48Mi
-          securityContext:
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            capabilities:
-              drop: ["ALL"]
-          volumeMounts:
-            - name: config-file
-              mountPath: /config-file
-              readOnly: true
-            - name: owner
-              mountPath: /run/secrets/owner
-              readOnly: true
-            - name: api-key
-              mountPath: /run/secrets/api-key
               readOnly: true
       volumes:
         - name: oauth2-proxy-config
