@@ -19,5 +19,13 @@ library_folders:
     label: tvshows
     look_only: true
 settings:
+  # RPCU sky blue (homepage palette); the rest of the look is the custom CSS
+  # in ../branding (applied with branding/apply.py).
+  theme:
+    accent: '#43b2e5'
+  # Zitadel is the only way in (both pages behind oauth2-proxy): no "forgot
+  # password" link on the sign-in page. Break-glass: HOLYARRS_RESET_OWNER=1.
+  sign-in:
+    owner_reset_link: false
   hands-off:
     on: true

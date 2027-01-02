@@ -1,0 +1,53 @@
+/* RPCU theme for HolyArrs: homepage palette (../../glance/glance.yml `theme`).
+   HolyArrs' custom CSS (Settings > Themes, PUT /api/v1/settings/theme/css),
+   applied by branding/apply.py; the accent colour is in config/holyarrs.yaml.
+   __ICON__ is replaced with branding/icon-192.img (the RPCU raccoon). */
+
+/* Dark: RPCU navy surfaces, sky-blue accent */
+:root:root[data-theme='dark'], [data-theme='dark'][data-theme='dark'] {
+  --bg: #101728;
+  --sidebar-bg: rgb(22 32 58 / 88%);
+  --surface-1: #16203a;
+  --surface-2: #19243e;
+  --surface-3: #2a3755;
+  --text-muted: #a3adc4;
+  --text-faint: #7f8aa6;
+  --accent: #43b2e5;
+  --accent-soft: rgb(67 178 229 / 16%);
+  --accent-fill: #1775a1;        /* white text on it: 5.2:1 */
+  --accent-fill-hover: #105f84;
+  --text-on-red: #ffffff;
+  --info: #9e95e4;
+}
+@media (prefers-color-scheme: dark) {
+  :root:root:not([data-theme='light']) {
+    --bg: #101728; --surface-1: #16203a; --surface-2: #19243e; --surface-3: #2a3755;
+    --accent: #43b2e5; --accent-soft: rgb(67 178 229 / 16%); --accent-fill: #1775a1; --accent-fill-hover: #105f84;
+  }
+}
+/* Light: homepage rpcu-light */
+[data-theme='light'][data-theme='light'] {
+  --bg: #edf2f7;
+  --accent: #2a4984;
+  --accent-soft: rgb(42 73 132 / 12%);
+  --accent-fill: #2a4984;
+  --accent-fill-hover: #223c6d;
+}
+
+/* Logo: the RPCU raccoon instead of HolyArrs' mark, everywhere it shows */
+.bm { background: url(__ICON__) center / contain no-repeat; border-radius: 50%; }
+.bm > svg.brand-mark, .bm > .hat, .bm > .deco { visibility: hidden; }
+
+/* Sign-in page: Zitadel only. Both pages sit behind an oauth2-proxy, so the
+   one way in is the trusted proxy button, relabelled. Only while that button
+   is there, so a page without it keeps the password form. */
+[data-signin-panel]:has(.prov[data-way='forward_auth']) :is(form, .or, .forgot, details.help) { display: none !important; }
+[data-signin-panel] .prov[data-way='forward_auth'] {
+  background: #1775a1 !important; border-color: transparent !important; color: #fff !important;
+}
+@media (hover: hover) {
+  [data-signin-panel] .prov[data-way='forward_auth']:not(:disabled):hover { background: #105f84 !important; }
+}
+[data-signin-panel] .prov[data-way='forward_auth'] svg { stroke: #fff !important; }
+[data-signin-panel] .prov[data-way='forward_auth'] > span { font-size: 0; }
+[data-signin-panel] .prov[data-way='forward_auth'] > span::after { content: 'Login with Zitadel'; font-size: 16px; }

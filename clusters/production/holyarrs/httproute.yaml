@@ -13,6 +13,26 @@ spec:
   hostnames:
     - "holyarrs.rpcu.io"
   rules:
+    # No password sign-in from the web: Zitadel (the oauth2-proxy) is the only
+    # way in, and the sign-in page hides the form (branding/rpcu.css).
+    # Break-glass: kubectl port-forward to 6262, which skips the gateway.
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api/v1/auth/login
+        - path:
+            type: PathPrefix
+            value: /api/v1/auth/owner-reset
+        - path:
+            type: PathPrefix
+            value: /api/v1/auth/reauth
+      filters:
+        - type: RequestRedirect
+          requestRedirect:
+            path:
+              type: ReplaceFullPath
+              replaceFullPath: /
+            statusCode: 302
     - matches:
         - path:
             type: PathPrefix
@@ -36,6 +56,26 @@ spec:
   hostnames:
     - "holyarrs.production.rpcu.lan"
   rules:
+    # No password sign-in from the web: Zitadel (the oauth2-proxy) is the only
+    # way in, and the sign-in page hides the form (branding/rpcu.css).
+    # Break-glass: kubectl port-forward to 6262, which skips the gateway.
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api/v1/auth/login
+        - path:
+            type: PathPrefix
+            value: /api/v1/auth/owner-reset
+        - path:
+            type: PathPrefix
+            value: /api/v1/auth/reauth
+      filters:
+        - type: RequestRedirect
+          requestRedirect:
+            path:
+              type: ReplaceFullPath
+              replaceFullPath: /
+            statusCode: 302
     - matches:
         - path:
             type: PathPrefix
