@@ -22,6 +22,7 @@ resources:
   - qbittorrent
   - sonarr
   - seerr
+  - holyarrs
   - bazarr
   - jellystat
   - jellysweep
