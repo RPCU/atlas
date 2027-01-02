@@ -31,8 +31,13 @@ spec:
             - /bin/bash
             - -c
             - cp /config/wireguard/wg0.conf.tmpl /config/wireguard/wg0.conf && init.sh
+          # The VPN is off (VPN_ENABLED=no): the image only needs NET_ADMIN
+          # for its network setup, not a privileged container.
           securityContext:
-            privileged: true
+            privileged: false
+            allowPrivilegeEscalation: false
+            capabilities:
+              add: [NET_ADMIN]
           resources:
             # 72h Mimir (2026-09-28): mem p95 138Mi / max 151Mi, CPU p95 8m
             # (max 69m). 2026-12-22: OOMKilled in a loop at 1Gi during a
