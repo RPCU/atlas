@@ -1,0 +1,22 @@
+# Only the gateways reach HolyArrs. This is what makes trusting the whole pod
+# range in HOLYARRS_TRUSTED_PROXIES safe: no other pod can connect and claim a
+# visitor's address. (Kubelet probes come from the node and are allowed by
+# Cilium.)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: holyarrs-ingress
+spec:
+  podSelector:
+    matchLabels:
+      app: holyarrs
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kgateway-system
+      ports:
+        - port: 6262
+        - port: 6263

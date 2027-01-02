@@ -1,0 +1,148 @@
+# HolyArrs (https://github.com/HolyArrs/HolyArrs): one app for what Sonarr,
+# Radarr, Prowlarr, Bazarr and Seerr do. ON TRIAL next to them:
+# - /media is mounted read-only, so it can't move, rename or delete a file;
+# - qBittorrent is locked read-only (HOLYARRS_READONLY_DOWNLOADERS);
+# - everything imported from the old apps arrives paused (Indexers,
+#   Downloaders, lists), so it searches and grabs nothing.
+# Switching over = make /media writable, drop the read-only lock, resume the
+# Indexers and Downloaders in HolyArrs, and stop the old apps.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: holyarrs
+  labels:
+    app: holyarrs
+spec:
+  strategy:
+    type: Recreate
+  replicas: 1
+  selector:
+    matchLabels:
+      app: holyarrs
+  template:
+    metadata:
+      labels:
+        app: holyarrs
+    spec:
+      securityContext:
+        # HolyArrs then changes no owners; PUID/PGID are not used.
+        runAsUser: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: holyarrs
+          image: docker.io/holyarrs/holyarrs:1.4.26
+          resources:
+            requests:
+              memory: 256Mi
+              cpu: 50m
+            limits:
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: holyarrs
+              containerPort: 6262
+            - name: requests
+              containerPort: 6263
+          env:
+            - name: TZ
+              value: Europe/Paris
+            - name: HOLYARRS_REQUESTS_ADDR
+              value: ':6263'
+            - name: HOLYARRS_ALLOWED_HOSTS
+              value: holyarrs.rpcu.io,holyarrs.production.rpcu.lan
+            # The pod range: only the gateways can connect (networkpolicy.yaml).
+            - name: HOLYARRS_TRUSTED_PROXIES
+              value: 10.208.0.0/16
+            # The image version is set here (Renovate), not by the app.
+            - name: HOLYARRS_UPDATES
+              value: 'off'
+            - name: HOLYARRS_READONLY_DOWNLOADERS
+              value: http://qbittorrent:8080,http://qbittorrent.media.svc.cluster.local:8080
+            - name: HOLYARRS_OWNER_NAME
+              value: admin
+            - name: HOLYARRS_OWNER_PASSWORD_FILE
+              value: /run/secrets/owner/password
+            - name: HOLYARRS_API_KEY_FILE
+              value: /run/secrets/api-key/api-key
+            # Zitadel, public project: anyone with an RPCU account can join,
+            # as a member who can only ask (no group makes anyone admin).
+            - name: HOLYARRS_OIDC_ENABLED
+              value: 'true'
+            - name: HOLYARRS_OIDC_ISSUER
+              value: https://rpcu-gabeck.eu1.zitadel.cloud
+            - name: HOLYARRS_OIDC_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: holyarrs-oidc
+                  key: attribute.client_id
+            - name: HOLYARRS_OIDC_CLIENT_SECRET_FILE
+              value: /run/secrets/oidc/client-secret
+            - name: HOLYARRS_OIDC_REDIRECT_URL
+              value: https://holyarrs.rpcu.io/api/v1/auth/oidc/callback
+            - name: HOLYARRS_OIDC_ALLOW_JOIN
+              value: 'true'
+          startupProbe:
+            httpGet:
+              path: /ping
+              port: holyarrs
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: holyarrs
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: holyarrs
+            periodSeconds: 30
+            timeoutSeconds: 5
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: media
+              mountPath: /media
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+            - name: owner
+              mountPath: /run/secrets/owner
+              readOnly: true
+            - name: api-key
+              mountPath: /run/secrets/api-key
+              readOnly: true
+            - name: oidc
+              mountPath: /run/secrets/oidc
+              readOnly: true
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: holyarrs-config
+        - name: media
+          persistentVolumeClaim:
+            claimName: media
+            readOnly: true
+        - name: tmp
+          emptyDir: {}
+        - name: owner
+          secret:
+            secretName: holyarrs-owner
+        - name: api-key
+          secret:
+            secretName: holyarrs-api-key
+        - name: oidc
+          secret:
+            secretName: holyarrs-oidc
+            items:
+              - key: attribute.client_secret
+                path: client-secret

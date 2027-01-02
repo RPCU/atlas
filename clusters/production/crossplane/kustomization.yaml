@@ -18,6 +18,7 @@ resources:
   - oidc-qbittorrent.yaml
   - oidc-sonarr.yaml
   - oidc-seerr.yaml
+  - oidc-holyarrs.yaml
   - oidc-bazarr.yaml
   - oidc-jellystat.yaml
   - oidc-jellysweep.yaml
