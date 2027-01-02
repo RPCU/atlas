@@ -10,14 +10,13 @@ spec:
     - name: holyarrs
       port: 6262
       targetPort: holyarrs
-    # oauth2-proxy sidecar in front of 6262: the internal route goes here.
+    # oauth2-proxy sidecars: admin (in front of 6262, internal route) and
+    # public (in front of 6263, public route).
     - name: admin
       port: 4180
       targetPort: admin
-    # Requests only: everyone counts as a member, there is no Settings.
-    # The public route goes here.
-    - name: requests
-      port: 6263
-      targetPort: requests
+    - name: public
+      port: 4181
+      targetPort: public
   selector:
     app: holyarrs

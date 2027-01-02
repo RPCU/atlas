@@ -1,6 +1,7 @@
-# Public: the requests-only port. Anyone signed in with an RPCU account can
-# ask for films and series and follow their own requests; Settings, the
-# Library, downloads and approvals don't exist on this port.
+# Public: the oauth2-proxy sidecar (Zitadel public project) in front of the
+# requests-only port. Anyone with an RPCU account can ask for films and series
+# and follow their own requests; Settings, the Library, downloads and approvals
+# don't exist on this port, even for admins.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -18,11 +19,12 @@ spec:
             value: /
       backendRefs:
         - name: holyarrs
-          port: 6263
+          port: 4181
 ---
 # Internal (VPN): the whole app, behind the oauth2-proxy sidecar (Zitadel,
-# administration project), then HolyArrs' "trusted proxy" sign-in button.
-# The owner password (Vault secrets-production/holyarrs/owner) still works.
+# administration project). Same Zitadel identity as the public page, so the
+# same HolyArrs account. The owner password (Vault
+# secrets-production/holyarrs/owner) still works.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
