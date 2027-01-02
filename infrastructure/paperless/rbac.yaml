@@ -42,6 +42,9 @@ rules:
   - apiGroups: ["batch"]
     resources: ["cronjobs"]
     verbs: *all
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["networkpolicies"]
+    verbs: *all
   - apiGroups: ["generators.external-secrets.io"]
     resources: ["passwords"]
     verbs: *all

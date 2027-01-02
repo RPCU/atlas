@@ -1,0 +1,25 @@
+# Only the gateways (web vault, port 8080), the CNPG operator (the database)
+# and the namespace itself may connect to Vaultwarden's pods: its database is
+# closed to every other namespace, the OpenChoreo apps included. Kubelet
+# probes come from the node and are allowed by Cilium.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: vaultwarden-ingress
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector: {}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: cnpg-system
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kgateway-system
+      ports:
+        - port: 8080
