@@ -156,8 +156,6 @@
     // Images that ship no semver tags:
     //   - ghcr.io/thephaseless/byparr:main (only latest/main/nightly exist)
     //   - zadki3l/seerr:michaelhthomas-oidc-<sha> (fork branch build)
-    //   - envoyproxy/ratelimit:<git-sha> (upstream publishes only git-sha tags
-    //     and a moving `master`; there is no release line at all)
     // Their human-readable tag never changes, so the ONLY way Renovate can
     // raise a reproducible update PR is by pinning + tracking the digest.
     {
@@ -165,7 +163,6 @@
       matchPackageNames: [
         "ghcr.io/thephaseless/byparr",
         "zadki3l/seerr",
-        "envoyproxy/ratelimit",
       ],
       pinDigests: true,
     },
@@ -207,8 +204,9 @@
     // SparkyFitness (startup branding + database), Paperless, Vaultwarden,
     // Actual (data), Glance (CSS tied to its markup), shared base images
     // (Postgres, Redis, Caddy, nginx, busybox, python, restic) and every chart.
-    // No CI checks exist (ignoreTests); Renovate merges itself, as the repo has
-    // no GitHub auto-merge (platformAutomerge: false).
+    // Renovate merges itself once the `check` workflow passes (kustomize
+    // build + gitleaks), as the repo has no GitHub auto-merge
+    // (platformAutomerge: false).
     {
       matchDatasources: ["docker"],
       matchPackageNames: [
@@ -226,18 +224,10 @@
       automerge: true,
       automergeType: "pr",
       platformAutomerge: false,
-      ignoreTests: true,
       minimumReleaseAge: "3 days",
       // Some registries give no release date: don't hold those forever.
       minimumReleaseAgeBehaviour: "timestamp-optional",
       addLabels: ["automerge"],
-    },
-
-    // Pin all remaining container image digests so an updated tag is
-    // reproducible.
-    {
-      matchDatasources: ["docker"],
-      pinDigests: false, // set true if you want immutable digest pinning
     },
 
     // Helpful labels for triage.
